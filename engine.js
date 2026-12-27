@@ -1,3 +1,5 @@
+// phones before iOS 15.4 have no .at()
+if (![].at) Object.defineProperty(Array.prototype, 'at', { value(i) { i = Math.trunc(i) || 0; return this[i < 0 ? this.length + i : i]; }, writable: true, configurable: true });
 /* Panchang engine. Works from the real positions of the Sun, Moon and planets.
    Sidereal zodiac: Lahiri (Chitrapaksha). Months: Amanta, year starts in Kartak (Gujarat).
    All times are UTC milliseconds. A "day number" dn is Date.UTC(y,m,d)/864e5. */
@@ -321,7 +323,10 @@
     }
     const repeat = (y, m, ti, kind) => { const o = occur(y, m, ti, kind === 'shradh' ? 'afternoon' : 'sunrise', kind === 'shradh' ? 'max' : 'first'); return o.map(x => x.dn); };
 
-    return { loc, ctx, sun, day, W, choose, atham, chandra, tithiSegs, occur, agiyaras, sankranti, planets, position, blocks, muhurat, eclipses, moment, repeat, moonrise, at, combust };
+    // a year worked out elsewhere (work.js) can be packed there and taken in here
+    const pack = (y, o) => { blocks(y); planets(y); for (const b in DEPTH) astOf(b, y); if (o) muhurat(y, o); const r = { plan: { [y]: plan[y] }, bad: { [y]: bad[y] }, fest: {} }; for (const b in DEPTH) r.plan['ast' + b + y] = plan['ast' + b + y]; if (o) r.fest['m' + y + o.id] = fest['m' + y + o.id]; return r; };
+    const take = r => { Object.assign(plan, r.plan); Object.assign(bad, r.bad); Object.assign(fest, r.fest); }, has = (y, id) => !!(plan[y] && bad[y] && plan['astSaturn' + y] && (!id || fest['m' + y + id]));
+    return { pack, take, has, loc, ctx, sun, day, W, choose, atham, chandra, tithiSegs, occur, agiyaras, sankranti, planets, position, blocks, muhurat, eclipses, moment, repeat, moonrise, at, combust };
   }
 
   const API = { place, offset, local, dnOf, toDn, fromDn, wall, mod, DAY, HR, MIN, BODIES, sid, sunS, moonS, sunT, moonT, trop, diff, ayan, speed };

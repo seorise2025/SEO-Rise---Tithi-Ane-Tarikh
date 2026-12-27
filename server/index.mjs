@@ -7,7 +7,7 @@ import { answer, makeClient, MODEL, Anthropic } from './ai.mjs';
 
 pg.types.setTypeParser(1082, x => x); // keep dates as text, so no time zone can move them
 const TYPES = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', webmanifest: 'application/manifest+json', png: 'image/png' };
-const FILES = new Set(['index.html', 'app.css', 'app.js', 'engine.js', 'data.js', 'festivals.js', 'sources.js', 'tools.js', 'legal.js', 'kundli.js', 'cloud.js', 'sw.js', 'astronomy.browser.min.js', 'app.webmanifest', 'icons/192.png', 'icons/512.png']);
+const FILES = new Set(['index.html', 'app.css', 'app.js', 'work.js', 'engine.js', 'data.js', 'festivals.js', 'sources.js', 'tools.js', 'legal.js', 'kundli.js', 'cloud.js', 'sw.js', 'astronomy.browser.min.js', 'app.webmanifest', 'icons/192.png', 'icons/512.png']);
 class Oops extends Error { constructor(status, code) { super(code); this.status = status; } }
 
 export function app({ pool, ai = null, keys, auth = {}, dailyLimit = 500 }) {

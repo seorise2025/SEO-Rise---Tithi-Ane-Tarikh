@@ -10,6 +10,7 @@ A Gujarati panchang with its own calculation, a Postgres database, sign in and a
 | Sources and methods | `sources.js`, shown in the app under Sources and science |
 | AI tools and instructions | `tools.js`. The AI gets every date from these seven tools |
 | Kundli, matching, tithi finder | `kundli.js` |
+| Slow sums off the screen thread | `work.js` |
 | Privacy and terms | `legal.js` |
 | App | `index.html`, `app.css`, `app.js`, `cloud.js`, `sw.js` (offline), `app.webmanifest`, `icons/` |
 | Server | `server/index.mjs` (pages and API), `server/ai.mjs` (Claude) |
