@@ -1,4 +1,4 @@
-# Tithi Ane Tarikh
+# Tithi and Tarikh
 
 A Gujarati panchang with its own calculation, a Postgres database, sign in and an AI helper.
 
@@ -9,13 +9,18 @@ A Gujarati panchang with its own calculation, a Postgres database, sign in and a
 | Calculation | `engine.js`, `festivals.js`, `data.js`, `astronomy.browser.min.js` (MIT) |
 | Sources and methods | `sources.js`, shown in the app under Sources and science |
 | AI tools and instructions | `tools.js`. The AI gets every date from these seven tools |
+| Privacy and terms | `legal.js` |
 | App | `index.html`, `app.css`, `app.js`, `cloud.js`, `sw.js` (offline), `app.webmanifest`, `icons/` |
 | Server | `server/index.mjs` (pages and API), `server/ai.mjs` (Claude) |
 | Database | `db/schema.sql`, `db/seed.mjs` |
 
-The same page also runs as a claude.ai artifact and from a file. There it uses no server.
+The app launches as a claude.ai artifact. There it needs no server, no database and no API key: each visitor uses their own Claude account for the AI. The server and database are for running it on your own site later.
 
-## Put it live
+## Before launch
+
+Fill in `owner` and `email` in `legal.js`. They show on the privacy and terms pages.
+
+## Run it on your own site
 
 1. The Supabase project in `.env.example` exists. Its tables, sources, rules and cities are in place, so step 4 only needs the seed line. Turn on email sign in. In the email templates for Magic Link and Confirm signup, show `{{ .Token }}` so people get a code. Use your own SMTP server before launch.
 2. Use asymmetric JWT signing keys in Supabase (ES256 or RS256). The server reads the public keys and never needs the secret.

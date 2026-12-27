@@ -1,5 +1,5 @@
 // Keeps the app working with no signal. All dates are worked out on the phone, so only the AI and the account need the network.
-const V = 'gp-1', SHELL = ['./', 'app.css', 'astronomy.browser.min.js', 'engine.js', 'data.js', 'festivals.js', 'sources.js', 'tools.js', 'cloud.js', 'app.js', 'icons/192.png'];
+const V = 'gp-2', SHELL = ['./', 'app.css', 'astronomy.browser.min.js', 'engine.js', 'data.js', 'festivals.js', 'sources.js', 'tools.js', 'legal.js', 'cloud.js', 'app.js', 'icons/192.png'];
 addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => skipWaiting())));
 addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('gp-') && x !== V).map(x => caches.delete(x)))).then(() => clients.claim())));
 addEventListener('fetch', e => {

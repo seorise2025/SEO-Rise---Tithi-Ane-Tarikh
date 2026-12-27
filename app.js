@@ -137,7 +137,7 @@
   }
   function plain(dn) {
     const d = p.day(dn), z = s => s.replace(/<[^>]+>/g, ''), g = id => d.avoid.filter(x => x.id === id).map(x => z(span(x.s, x.e, dn))).join(', '), ab = d.good.find(x => x.id === 'abhijit');
-    return [`*${T('Gujarati Panchang', 'ગુજરાતી પંચાંગ')}, ${t(S.loc.n)}*`, long(dn), `${gdate(d)}, ${T('Samvat', 'સંવત')} ${N(d.vs)}`, ...evOn(dn).filter(x => x.c !== 'sank').map(x => '* ' + t(x.n)), '', `${T('Tithi', 'તિથિ')}: ${d.tithis.map(x => tithi(x.i) + z(T(` until ${tm(x.e, dn)}`, ` ${tm(x.e, dn)} સુધી`))).join(', ')}`, `${T('Nakshatra', 'નક્ષત્ર')}: ${d.naks.map(x => t(D.nak[x.i]) + z(T(` until ${tm(x.e, dn)}`, ` ${tm(x.e, dn)} સુધી`))).join(', ')}`, `${T('Sunrise', 'સૂર્યોદય')} ${tm(d.sr)}, ${T('sunset', 'સૂર્યાસ્ત')} ${tm(d.ss)}`, `${t(D.times.rahu)}: ${g('rahu')}`, `${t(D.times.kaal)}: ${g('kaal')}`, ab ? `${t(D.times.abhijit)}: ${z(span(ab.s, ab.e, dn))}` : '', '', `${T('Good choghadiya', 'સારાં ચોઘડિયાં')}:`, ...goods(d).filter(x => x.s < d.ss).map(x => `${t(D.chog[x.i])} ${z(span(x.s, x.e, dn))}`)].filter((x, i, a) => x || a[i - 1]).join('\n');
+    return [`*${T('Tithi and Tarikh', 'તિથિ અને તારીખ')}, ${t(S.loc.n)}*`, long(dn), `${gdate(d)}, ${T('Samvat', 'સંવત')} ${N(d.vs)}`, ...evOn(dn).filter(x => x.c !== 'sank').map(x => '* ' + t(x.n)), '', `${T('Tithi', 'તિથિ')}: ${d.tithis.map(x => tithi(x.i) + z(T(` until ${tm(x.e, dn)}`, ` ${tm(x.e, dn)} સુધી`))).join(', ')}`, `${T('Nakshatra', 'નક્ષત્ર')}: ${d.naks.map(x => t(D.nak[x.i]) + z(T(` until ${tm(x.e, dn)}`, ` ${tm(x.e, dn)} સુધી`))).join(', ')}`, `${T('Sunrise', 'સૂર્યોદય')} ${tm(d.sr)}, ${T('sunset', 'સૂર્યાસ્ત')} ${tm(d.ss)}`, `${t(D.times.rahu)}: ${g('rahu')}`, `${t(D.times.kaal)}: ${g('kaal')}`, ab ? `${t(D.times.abhijit)}: ${z(span(ab.s, ab.e, dn))}` : '', '', `${T('Good choghadiya', 'સારાં ચોઘડિયાં')}:`, ...goods(d).filter(x => x.s < d.ss).map(x => `${t(D.chog[x.i])} ${z(span(x.s, x.e, dn))}`)].filter((x, i, a) => x || a[i - 1]).join('\n');
   }
 
   /* ---------- event rows ---------- */
@@ -276,29 +276,42 @@
       <p style="max-width:66ch;margin-bottom:18px">${T('Do Shradh on the tithi when the person passed away. Kutup and Rohin are the best windows, then Aparahn.', 'જે તિથિએ અવસાન થયું હોય તે તિથિએ શ્રાદ્ધ કરવું. કુતુપ અને રોહિણ ઉત્તમ સમય, પછી અપરાહ્ન.')}</p><div class="months halves">${[sh.slice(0, 8), sh.slice(8)].map(l => `<div>${l.map(x => { const d = P.fromDn(x.dn), nt = x.ti !== 18 && D.shradhNote[x.ti]; return `<button class="ev ${x.ti === 29 ? 'big' : ''}" data-a="open" data-v="${x.dn}"><span class="d"><b>${N(d.d)}</b><small>${t(D.dshort[d.w])}</small></span><span><h3>${t(tn(x.ti))} ${T('Shradh', 'શ્રાદ્ધ')}</h3>${nt ? `<p>${t(nt)}</p>` : ''}<p class="w">${T('Kutup and Rohin', 'કુતુપ અને રોહિણ')} ${span(x.kutup[0], x.rohin[1])}</p><p>${T('Aparahn', 'અપરાહ્ન')} ${span(...x.aparahn)}</p></span></button>`; }).join('')}</div>`).join('')}</div></div></section>`;
   }
   const acct = () => !Backend.accounts ? '' : Backend.user ? `<button class="btn" data-a="account" style="margin-top:10px">${T('Your account', 'તમારું એકાઉન્ટ')}</button>` : `<button class="btn main" data-a="account" style="margin-top:10px">${T('Sign in to keep this list safe', 'યાદી સાચવવા સાઇન ઇન કરો')}</button>`;
-  const where = () => store ? T('Saved to your account. Only you can see this list.', 'તમારા એકાઉન્ટમાં સચવાય છે. ફક્ત તમે જોઈ શકો.') : T('Saved on this device only.', 'ફક્ત આ ફોન કે કમ્પ્યૂટર પર સચવાય છે.');
+  const where = () => !S.fam.length ? T('Only you can see this list.', 'આ યાદી ફક્ત તમે જોઈ શકો.') : store && !wait.size ? T('Saved to your account. Only you can see this list.', 'તમારા એકાઉન્ટમાં સચવાય છે. ફક્ત તમે જોઈ શકો.') : T('Saved on this device only.', 'ફક્ત આ ફોન કે કમ્પ્યૂટર પર સચવાય છે.');
 
   /* ---------- saving family dates ---------- */
-  let store = null;
+  // An entry counts as saved to the account only after the account says yes. Until then it stays in `wait`, so it cannot be lost.
+  let store = null, told = false; const wait = new Map(S.fam.filter(x => x.pending).map(x => [x.id, x]));
+  const label = () => { const e = $('#where'); if (e) e.innerHTML = where(); };
+  async function send(x) {
+    const { pending, id: k, ...v } = x, col = store;
+    try { await col.doc(k).set(v); } catch { if (!told && store === col) { told = true; toast(T('This list is kept on this device only.', 'આ યાદી ફક્ત આ ફોનમાં સચવાય છે.')); } return; }
+    if (store !== col) return; if (!wait.delete(k)) return col.doc(k).delete().catch(() => { }); S.fam = S.fam.map(y => y.id === k ? { id: k, ...v } : y); keep('fam', S.fam); label();
+  }
   function attach(col) {
     let first = true;
     col.onSnapshot(s => {
       const rows = s.docs.map(d => ({ ...d.data(), id: d.id })).filter(x => x && valid(x) && typeof x.name === 'string');
       if (s.metadata?.fromCache && !rows.length) return; store = col;
-      if (first) { first = false; for (const x of S.fam) if (x.pending && !rows.some(r => r.id === x.id)) { const { pending, id: k, ...v } = x; col.doc(k).set(v).catch(() => { }); rows.push({ id: k, ...v }); } }
-      S.fam = rows; keep('fam', rows); if (S.tab === 'family' && !document.activeElement?.closest?.('#ff')) draw(true);
+      S.fam = [...rows.filter(x => !wait.has(x.id)), ...wait.values()]; keep('fam', S.fam);
+      if (first) { first = false; [...wait.values()].forEach(send); }
+      if (S.tab === 'family' && !document.activeElement?.closest?.('#ff')) draw(true);
     }, () => { });
   }
+  async function wipe() {
+    if (Backend.kind === 'server' && Backend.user) await Backend.erase();
+    else if (store) for (const x of S.fam) if (!wait.has(x.id)) await store.doc(x.id).delete();
+    wait.clear(); S.fam = []; talk.length = 0; busy?.abort(); for (const k of Object.keys(localStorage)) if (k.startsWith('gp.')) localStorage.removeItem(k);
+  }
   (async () => { try { if (!window.claude?.use) return; const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]); if (!db || !user) return; const id = await user.id(); if (id) attach(db.collection('data/users/' + id)); } catch { } })();
-  Backend.ready.then(() => { if (Backend.user) attach(Backend.family()); if (Backend.kind !== 'off') { fab(); if (['ask', 'family', 'science'].includes(S.tab) && !document.activeElement?.closest?.('form')) draw(true); } });
-  function saveP(f) { const x = { id: 'p' + now().toString(36) + Math.random().toString(36).slice(2, 6), name: f.name.trim(), kind: f.kind, date: f.date, time: f.time }; S.fam = [...S.fam, store ? x : { ...x, pending: true }]; keep('fam', S.fam); if (store) { const { id, ...v } = x; store.doc(id).set(v).catch(() => toast(T('Could not save to your account. It is kept on this device.', 'એકાઉન્ટમાં સચવાયું નહીં. આ ફોનમાં રાખ્યું છે.'))); } }
+  Backend.ready.then(() => { if (Backend.user) attach(Backend.family()); if (Backend.kind !== 'off') { fab(); if (['ask', 'family', 'science', 'privacy', 'terms'].includes(S.tab) && !document.activeElement?.closest?.('form')) draw(true); } });
+  function saveP(f) { const x = { id: 'p' + now().toString(36) + Math.random().toString(36).slice(2, 6), name: f.name.trim(), kind: f.kind, date: f.date, time: f.time, pending: true }; wait.set(x.id, x); S.fam = [...S.fam, x]; keep('fam', S.fam); if (store) send(x); }
 
   /* ---------- calendar file ---------- */
   let dl = null; if (window.claude?.use) claude.use('downloads').then(x => { dl = x; const b = document.getElementById('icsBox'); if (b) b.hidden = !x; }).catch(() => { });
   function ics() {
     const z = s => s.replace(/<[^>]+>/g, '').replace(/([,;\\])/g, '\\$1'), dd = dn => new Date(dn * DAY).toISOString().slice(0, 10).replace(/-/g, '');
     const l = F.list(p, S.fy).filter(x => ['big', 'fest', 'agiyaras', 'punam', 'amas'].includes(x.c));
-    return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Gujarati Panchang//EN', ...l.flatMap(x => ['BEGIN:VEVENT', `UID:${x.id}-${x.dn}@gujarati-panchang`, `DTSTAMP:${dd(today())}T000000Z`, `DTSTART;VALUE=DATE:${dd(x.dn)}`, `DTEND;VALUE=DATE:${dd(x.dn + 1)}`, `SUMMARY:${z(t(x.n))}`, `DESCRIPTION:${z(t(x.d))}`, 'TRANSP:TRANSPARENT', 'END:VEVENT']), 'END:VCALENDAR'].join('\r\n');
+    return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Tithi and Tarikh//EN', ...l.flatMap(x => ['BEGIN:VEVENT', `UID:${x.id}-${x.dn}@gujarati-panchang`, `DTSTAMP:${dd(today())}T000000Z`, `DTSTART;VALUE=DATE:${dd(x.dn)}`, `DTEND;VALUE=DATE:${dd(x.dn + 1)}`, `SUMMARY:${z(t(x.n))}`, `DESCRIPTION:${z(t(x.d))}`, 'TRANSP:TRANSPARENT', 'END:VEVENT']), 'END:VCALENDAR'].join('\r\n');
   }
   async function saveIcs() {
     const filename = `gujarati-festivals-${S.fy}.ics`, data = ics();
@@ -402,7 +415,7 @@
     if (!dlg.open) dlg.showModal();
   }
   const authErr = e => toast(e.code === 'slow_down' ? T('Please wait a minute and try again.', 'એક મિનિટ પછી ફરી કરો.') : e.code === 'refused' ? T('That code or email did not work. Check it and try again.', 'કોડ કે ઇમેઇલ બરાબર નથી. તપાસીને ફરી કરો.') : t(WHY.offline));
-  const leave = () => { store = null; S.fam = []; keep('fam', []); talk.length = 0; busy?.abort(); dlg.close(); draw(true); };
+  const leave = () => { store = null; wait.clear(); S.fam = []; keep('fam', []); talk.length = 0; busy?.abort(); dlg.close(); draw(true); };
 
   /* ---------- sources ---------- */
   function vScience() {
@@ -412,18 +425,27 @@
       <section class="band tint"><div class="wrap"><h2>${T('What the numbers use', 'ગણતરીનો આધાર')}</h2><ul class="src">${Q.list.filter(x => x.role === 'calc').map(card).join('')}</ul></div></section>
       <section class="band"><div class="wrap"><h2>${T('Books for the rules', 'નિયમોના ગ્રંથ')}</h2><p class="lead soft">${T('These are the standard texts on festival and muhurat rules. The app’s rules have not been checked against them line by line yet.', 'તહેવાર અને મુહૂર્તના નિયમોના આ મુખ્ય ગ્રંથો છે. ઍપના નિયમો હજી તેમની સાથે લીટી પ્રમાણે ચકાસાયા નથી.')}</p><ul class="src">${Q.list.filter(x => x.role === 'text').map(card).join('')}</ul></div></section>
       <section class="band tint"><div class="wrap"><h2>${T('Reviewed by a pandit', 'પંડિત દ્વારા ચકાસણી')}</h2><p class="lead">${Q.review.by ? `${esc(Q.review.by)}, ${esc(Q.review.on)}` : T('Not yet. Until then, confirm weddings, vastu, janoi and Shradh with your own pandit.', 'હજી બાકી છે. ત્યાં સુધી લગ્ન, વાસ્તુ, જનોઈ અને શ્રાદ્ધ માટે તમારા ગોર મહારાજને પૂછી લેવું.')}</p>
-      <h2 style="margin-top:32px">${T('Your data', 'તમારી માહિતી')}</h2><p class="lead">${T('Your city and settings stay on this device. Family dates stay here too, unless you are signed in. When you ask a question, the question and your city go to Claude, an AI made by Anthropic, to write the answer.', 'તમારું શહેર અને સેટિંગ આ ફોનમાં રહે છે. સાઇન ઇન ન હોય તો પરિવારની તારીખો પણ અહીં જ રહે છે. તમે પ્રશ્ન પૂછો ત્યારે પ્રશ્ન અને શહેર Anthropicના AI Claudeને જવાબ લખવા મોકલાય છે.')}</p></div></section>`;
+      <h2 style="margin-top:32px">${T('Your data', 'તમારી માહિતી')}</h2><p class="lead">${T('We do not sell it and we show no ads.', 'અમે તેને વેચતા નથી અને જાહેરાત બતાવતા નથી.')} <a href="#privacy">${T('Read the privacy policy', 'ગોપનીયતા નીતિ વાંચો')}</a></p></div></section>`;
   }
-  const MORE = { ask: vAsk, science: vScience };
+  function vLegal(k) {
+    const srv = Backend.kind === 'server', priv = k === 'privacy', who = LEGAL.owner || LEGAL.email ? `${esc(LEGAL.owner || '')}${LEGAL.email ? `<br><a href="mailto:${esc(LEGAL.email)}">${esc(LEGAL.email)}</a>` : ''}` : T('The owner’s name and email will be added here before launch.', 'લૉન્ચ પહેલાં માલિકનું નામ અને ઇમેઇલ અહીં ઉમેરાશે.');
+    return `<section class="band legal"><div class="wrap"><h2>${priv ? T('Privacy policy', 'ગોપનીયતા નીતિ') : T('Terms of use', 'વાપરવાની શરતો')}</h2><p class="soft">${T('Last updated', 'છેલ્લો ફેરફાર')}: ${t(LEGAL.date)}</p>
+      ${LEGAL[k](srv).map(([h, ps]) => `<h3>${t(h)}</h3>${ps.map(x => `<p>${t(x)}</p>`).join('')}`).join('')}
+      ${priv ? `<p><a href="https://www.anthropic.com/legal/privacy" target="_blank" rel="noopener">${T('Anthropic’s privacy policy', 'Anthropicની ગોપનીયતા નીતિ')}</a></p>` : ''}
+      <h3>${T('Contact', 'સંપર્ક')}</h3><p>${who}</p>
+      ${priv ? `<details class="wipe"><summary>${T('Delete my data', 'મારી માહિતી કાઢી નાખો')}</summary><p>${T('This removes your family list, city and settings. It cannot be undone.', 'તમારી પરિવારની યાદી, શહેર અને સેટિંગ નીકળી જશે. પાછું લાવી શકાશે નહીં.')}</p><button class="btn main" data-a="wipe">${T('Delete everything', 'બધું કાઢી નાખો')}</button></details>` : ''}
+      <p><a href="#${priv ? 'terms' : 'privacy'}">${priv ? T('Terms of use', 'વાપરવાની શરતો') : T('Privacy policy', 'ગોપનીયતા નીતિ')}</a></p></div></section>`;
+  }
+  const MORE = { ask: vAsk, science: vScience, privacy: () => vLegal('privacy'), terms: () => vLegal('terms') };
 
   /* ---------- drawing the page ---------- */
   const TABS = { today: ['Today', 'આજે', '<circle cx="12" cy="12" r="4.500"/><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/>', vToday], month: ['Month', 'મહિનો', '<rect x="3.500" y="5" width="17" height="15.500" rx="3"/><path d="M3.500 10h17M8 2.800v4M16 2.800v4"/>', vMonth], festivals: ['Festivals', 'તહેવાર', '<path d="M4 13h16c0 4.500-3.500 7-8 7s-8-2.500-8-7zM12 10.500c-2.500-2-2-5 0-8 2 3 2.500 6 0 8z"/>', vFest], muhurat: ['Muhurat', 'મુહૂર્ત', '<circle cx="12" cy="12" r="9"/><path d="M12 6.800V12l3.500 2.200"/>', vMuh], planets: ['Planets', 'ગ્રહો', '<circle cx="12" cy="12" r="5.500"/><path d="M7 14.500c-3.500 2.400-5 4.300-4.300 5.100 1 1.200 6-1.500 11.300-6S22.300 5.600 21.300 4.400C20.600 3.600 18.300 4.500 15.300 6.500"/>', vPlan], family: ['Family', 'પરિવાર', '<circle cx="8.500" cy="8" r="3.500"/><circle cx="17" cy="9.500" r="2.500"/><path d="M2.500 20c0-4 2.700-6 6-6s6 2 6 6M16 14.500c3 0 5.500 1.500 5.500 5"/>', vFam] };
   function draw(stay) {
     const h = location.hash.slice(1); S.tab = TABS[h] || MORE[h] ? h : 'today';
-    document.documentElement.lang = S.lang; $('#brand').textContent = T('Panchang', 'પંચાંગ'); $('#city span').textContent = t(S.loc.n); $('#city').setAttribute('aria-label', T('City: ', 'શહેર: ') + t(S.loc.n)); $('#lang').textContent = T('ગુજરાતી', 'English');
+    document.documentElement.lang = S.lang; $('#brand').textContent = T('Tithi and Tarikh', 'તિથિ અને તારીખ'); $('#city span').textContent = t(S.loc.n); $('#city').setAttribute('aria-label', T('City: ', 'શહેર: ') + t(S.loc.n)); $('#lang').textContent = T('ગુજરાતી', 'English');
     $('#tabs').innerHTML = Object.entries(TABS).map(([k, v]) => `<a href="#${k}" ${k === S.tab ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${v[2]}</svg>${t(v)}</a>`).join('');
     const y = scrollY; $('#main').innerHTML = (MORE[S.tab] || TABS[S.tab][3])(); fab(); if (stay) scrollTo(0, y); tint();
-    $('#foot').innerHTML = `<p>${T(`All times are for ${esc(t(S.loc.n))} and use its own sunrise. Lahiri ayanamsha, Amant months, Kartak new year.`, `બધા સમય ${esc(t(S.loc.n))}ના સૂર્યોદય પ્રમાણે છે. લાહિરી અયનાંશ, અમાંત માસ, કારતકથી નવું વર્ષ.`)}</p><p>${T('Panchangs and sampradays can differ by a day. For weddings, vastu, janoi and Shradh, please confirm with your pandit.', 'પંચાંગ અને સંપ્રદાય પ્રમાણે એક દિવસનો ફેર હોઈ શકે. લગ્ન, વાસ્તુ, જનોઈ અને શ્રાદ્ધ માટે ગોર મહારાજને પૂછી લેવું.')} <a href="#science">${T('Sources and science', 'સ્રોત અને ગણતરી')}</a></p>`;
+    $('#foot').innerHTML = `<p>${T(`All times are for ${esc(t(S.loc.n))} and use its own sunrise. Lahiri ayanamsha, Amant months, Kartak new year.`, `બધા સમય ${esc(t(S.loc.n))}ના સૂર્યોદય પ્રમાણે છે. લાહિરી અયનાંશ, અમાંત માસ, કારતકથી નવું વર્ષ.`)}</p><p>${T('Panchangs and sampradays can differ by a day. For weddings, vastu, janoi and Shradh, please confirm with your pandit.', 'પંચાંગ અને સંપ્રદાય પ્રમાણે એક દિવસનો ફેર હોઈ શકે. લગ્ન, વાસ્તુ, જનોઈ અને શ્રાદ્ધ માટે ગોર મહારાજને પૂછી લેવું.')} </p><p class="links"><a href="#science">${T('Sources and science', 'સ્રોત અને ગણતરી')}</a><a href="#privacy">${T('Privacy', 'ગોપનીયતા')}</a><a href="#terms">${T('Terms', 'શરતો')}</a></p>`;
   }
   const go = (tab, stay) => { if (location.hash.slice(1) === tab) draw(stay); else location.hash = tab; };
   function act(a, v, el) {
@@ -440,7 +462,8 @@
       case 'mon': if (v === '0') { S.sel = S.gm = today(); const d = P.fromDn(S.sel); S.cy = d.y; S.cm = d.m; } else if (S.cal === 'en') { const k = S.cy * 12 + S.cm - 1 + +v; S.cy = Math.floor(k / 12); S.cm = k % 12 + 1; } else { const { a, b } = monthDays(); S.gm = +v > 0 ? b + 1 : a - 2; } again(); return slide($('.grid'), +v || 1);
       case 'ff': S.ff = v; S.fq = ''; return again(); case 'yr': S[el.dataset.k] = Math.max(1950, Math.min(2098, S[el.dataset.k] + +v)); return again();
       case 'ics': return saveIcs(); case 'occ': S.occ = v; keep('occ', v); again(); countUp(); return $('.yearbar')?.classList.add('grow'); case 'best': S.best = v === '1'; return again();
-      case 'del': S.fam = S.fam.filter(x => x.id !== v); keep('fam', S.fam); if (store) store.doc(v).delete().catch(() => { }); return draw(true);
+      case 'wipe': el.disabled = true; return wipe().then(() => location.reload(), () => { el.disabled = false; toast(T('Not deleted. Please try again.', 'કાઢી શકાયું નહીં. ફરી કરો.')); });
+      case 'del': wait.delete(v); S.fam = S.fam.filter(x => x.id !== v); keep('fam', S.fam); if (store) store.doc(v).delete().catch(() => { }); return draw(true);
       case 'city': return setLoc(cityLoc(D.cities.find(c => c[0] === v))); case 'close': return dlg.close();
       case 'tip': return ask(v); case 'fresh': talk.length = 0; Backend.newChat(); busy?.abort(); return draw(true);
       case 'account': return openAccount(); case 'out': Backend.signOut(); return leave(); case 'erase': el.disabled = true; return Backend.erase().then(() => { leave(); toast(T('Your account is deleted.', 'તમારું એકાઉન્ટ કાઢી નાખ્યું.')); }, () => { el.disabled = false; toast(T('Not deleted. Please try again.', 'કાઢી શકાયું નહીં. ફરી કરો.')); });
