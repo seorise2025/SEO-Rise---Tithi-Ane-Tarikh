@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="gu"><head><meta charset="utf-8">
+<title>Gujarati panchang</title>
+<meta name="claude:search" content="A complete Gujarati Hindu calendar app, also called a panchang, tithi toran or choghadiya app. It shows today's tithi, choghadiya, Rahu Kaal, Kaal Vela, nakshatra and good times on a round day dial, plus a month calendar, festivals, wedding and home muhurat dates, planet changes and Shradh dates. People pick their city, save family dates and switch between Gujarati and English. Bandhani red with marigold and teal.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#930a2e">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Gujarati:wght@400;600;700&family=Kumar+One&display=swap">
+<link rel="stylesheet" href="app.css">
+</head><body>
+<header class="top"><div class="wrap"><span class="brand" id="brand">ગુજરાતી પંચાંગ</span><button id="city" aria-haspopup="dialog"><span></span></button><button id="lang"></button></div></header>
+<nav class="tabs" id="tabs" aria-label="Sections"></nav>
+<main id="main"><div class="band"><div class="wrap">Loading today's panchang</div></div></main>
+<footer class="band foot"><div class="wrap" id="foot"></div></footer>
+<dialog id="dlg" aria-labelledby="dlgt"></dialog>
+<script src="astronomy.browser.min.js"></script>
+<script src="engine.js"></script>
+<script src="data.js"></script>
+<script src="festivals.js"></script>
+<script src="sources.js"></script>
+<script src="tools.js"></script>
+<script src="cloud.js"></script>
+<script src="app.js"></script>
+</body></html>

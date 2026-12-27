@@ -1,0 +1,474 @@
+{
+  const P = Panchang, D = DATA, F = Festivals, { DAY, HR, MIN } = P;
+  const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  const load = (k, d) => { try { return JSON.parse(localStorage.getItem('gp.' + k)) ?? d; } catch { return d; } };
+  const keep = (k, v) => { try { localStorage.setItem('gp.' + k, JSON.stringify(v)); } catch { } };
+
+  /* ---------- state ---------- */
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const near = D.cities.find(c => c[4] === zone) || D.cities[0];
+  const S = { lang: load('lang', 'en'), loc: load('loc', null) || cityLoc(near), h24: load('h24', false), tab: 'today', dn: 0, sel: 0, cal: 'en', cy: 0, cm: 0, gm: 0, fy: 0, ff: 'main', fq: '', occ: load('occ', 'vivah'), my: 0, best: false, py: 0, moon: load('moon', 7), fam: load('fam', []), draft: null, sy: 0, at: null, po: 0, pb: 'Jupiter' };
+  function cityLoc(c) { return { n: [c[0], c[1]], lat: c[2], lon: c[3], tz: c[4] }; }
+  let p = P.place(S.loc);
+  const now = () => Date.now(), today = () => P.dnOf(now(), S.loc.tz);
+  function reset() { const t = today(), d = P.fromDn(t); S.dn = S.sel = t; S.cy = d.y; S.cm = d.m; S.gm = 0; S.fy = S.my = S.py = d.y + (d.m === 12 && d.d > 15 ? 1 : 0); const sh = F.shradh(p, d.y); S.sy = sh.length && sh[sh.length - 1].dn < t ? d.y + 1 : d.y; }
+  reset();
+
+  /* ---------- words and numbers ---------- */
+  const T = (en, gu) => S.lang === 'gu' ? gu : en, t = a => a[S.lang === 'gu' ? 1 : 0];
+  const N = x => S.lang === 'gu' ? String(x).replace(/\d/g, c => '૦૧૨૩૪૫૬૭૮૯'[c]) : String(x);
+  function tm(x, ref) {
+    if (x == null) return T('none', 'નથી');
+    const l = P.local(Math.round(x / MIN) * MIN, S.loc.tz), h = l.getUTCHours(), m = String(l.getUTCMinutes()).padStart(2, '0');
+    let s = S.h24 ? `${String(h).padStart(2, '0')}:${m}` : `${h % 12 || 12}:${m}`;
+    if (!S.h24) s = S.lang === 'gu' ? `${h < 4 ? 'રાત્રે' : h < 12 ? 'સવારે' : h < 16 ? 'બપોરે' : h < 20 ? 'સાંજે' : 'રાત્રે'}\u00a0${s}` : `${s}\u00a0${h < 12 ? 'am' : 'pm'}`;
+    s = N(s); const dn = Math.floor(l.getTime() / DAY);
+    if (ref != null && dn !== ref) s += ` <small>${dm(dn)}</small>`;
+    return s;
+  }
+  const span = (a, b, ref) => b == null ? T('from ', '') + tm(a, ref) + T('', ' થી') : a == null ? '' : `${tm(a, ref)}${T(' to ', ' થી ')}${tm(b, ref)}`;
+  const dm = dn => { const d = P.fromDn(dn); return `${N(d.d)} ${S.lang === 'gu' ? t(D.gmonths[d.m - 1]) : D.gmonths[d.m - 1][0].slice(0, 3)}`; };
+  const long = dn => { const d = P.fromDn(dn); return `${t(D.days[d.w])}, ${N(d.d)} ${t(D.gmonths[d.m - 1])} ${N(d.y)}`; };
+  const tn = i => D.tithi[i === 29 ? 15 : i % 15], pk = i => i < 15 ? D.sud : D.vad;
+  const tithi = i => i === 14 || i === 29 ? t(tn(i)) : `${t(pk(i))} ${t(tn(i))}`;
+  const mon = M => (M.adhik ? T('Adhik ', 'અધિક ') : '') + t(D.months[M.m]);
+  const gdate = s => `${mon(s.mo)} ${tithi(s.ti)}`;
+  const left = ms => { const m = Math.max(1, Math.round(ms / MIN)), h = Math.floor(m / 60); return N(h ? `${h} ${T('hr', 'કલાક')} ${m % 60} ${T('min', 'મિનિટ')}` : `${m} ${T('min', 'મિનિટ')}`); };
+  const away = dn => { const n = dn - today(); return n === 0 ? T('Today', 'આજે') : n === 1 ? T('Tomorrow', 'આવતી કાલે') : n < 0 ? T(`${-n} days ago`, `${N(-n)} દિવસ પહેલાં`) : T(`in ${n} days`, `${N(n)} દિવસ પછી`); };
+  const cls = i => D.chog[i][2];
+  const seg = (items, cur, act) => `<div class="seg" role="group">${items.map(([k, l]) => `<button data-a="${act}" data-v="${k}" aria-pressed="${k == cur}">${l}</button>`).join('')}</div>`;
+
+  /* ---------- drawings ---------- */
+  function moonPath(e, r) { const wax = e < 180, a = wax ? e : 360 - e, k = Math.cos(a * Math.PI / 180); return `<g transform="scale(${wax ? 1 : -1},1)"><path d="M0 ${-r}A${r} ${r} 0 0 1 0 ${r}A${Math.max(.01, Math.abs(k) * r)} ${r} 0 0 ${k > 0 ? 0 : 1} 0 ${-r}Z" fill="#fff6da"/></g>`; }
+  const pt = (r, a) => [r * Math.sin(a), -r * Math.cos(a)].map(x => x.toFixed(2)).join(' ');
+  const arc = (r0, r1, a, b) => { const L = b - a > Math.PI ? 1 : 0; return `M${pt(r1, a)}A${r1} ${r1} 0 ${L} 1 ${pt(r1, b)}L${pt(r0, b)}A${r0} ${r0} 0 ${L} 0 ${pt(r0, a)}Z`; };
+  const TORAN = `<svg class="toran" aria-hidden="true"><defs><pattern id="tor" width="64" height="46" patternUnits="userSpaceOnUse"><path d="M0 5h64" stroke="#ffb51f" stroke-width="7"/><path d="M8 7q9 14 0 30q-9-16 0-30zM56 7q9 14 0 30q-9-16 0-30z" fill="#1c8f52"/><path d="M8 9v25M56 9v25" stroke="#0d6638" stroke-width="1.5"/><g fill="#ff8a00"><circle cx="32" cy="12" r="7"/><circle cx="32" cy="24" r="6"/><circle cx="32" cy="34.500" r="5"/></g><g fill="#ffcf4d"><circle cx="32" cy="12" r="3.500"/><circle cx="32" cy="24" r="3"/><circle cx="32" cy="34.500" r="2.400"/></g></pattern></defs><rect width="100%" height="46" fill="url(#tor)"/></svg>`;
+  const DOTS = (() => { let o = ''; for (let k = 0; k < 11; k++) { const r = 150 + k * 32, n = 28 + k * 8; for (let j = 0; j < n; j++) { const a = (j + (k % 2) / 2) / n * 2 * Math.PI; o += `<circle cx="${(500 + r * Math.sin(a)).toFixed(1)}" cy="${(500 - r * Math.cos(a)).toFixed(1)}" r="${k % 3 === 2 ? 5 : 3}" ${k % 3 === 2 ? 'fill="none" stroke="#ffb51f" stroke-width="2.500"' : 'fill="#ff9db4"'}/>`; } } return `<svg class="dots" viewBox="0 0 1000 1000" aria-hidden="true">${o}</svg>`; })();
+
+  function liveDay() { const n = now(), a = today(), d = p.day(a); return n < d.sr ? p.day(a - 1) : d; }
+  const angle = (d, x) => (x - d.noon) / DAY * 2 * Math.PI;
+  // the middle of the dial: moon, choghadiya or tithi, time left
+  function mid(d, n, on) {
+    const e = P.mod(P.moonT(n) - P.sunT(n), 360), cur = on && d.chog.find(c => n >= c.s && n < c.e), word = cur ? t(D.chog[cur.i]) : tithi(d.ti);
+    return `<g transform="translate(0 -35)"><circle r="31" fill="#4a1457"/>${moonPath(e, 31)}</g><text y="25" text-anchor="middle" style="font:400 ${word.length > 9 ? 19 : 30}px var(--disp)">${word}</text>
+      <text y="50" text-anchor="middle" font-size="16" style="fill:#ffe08a">${!cur ? t(D.nak[p.at(d.naks, d.sr).i]) : S.at != null ? tm(n).replace(/<[^>]+>/g, '') : left(cur.e - n) + (cur.e - n < HR ? T(' left', ' બાકી') : '')}</text>`;
+  }
+  function dial(d, live) {
+    const ang = x => angle(d, x), on = live || S.at != null, n = S.at ?? (live ? now() : d.sr);
+    const slots = d.chog.map((c, k) => { const a = ang(c.s), b = ang(c.e), m = (a + b) / 2, flip = Math.cos(m) < 0, col = { good: '#0b8f86', ok: '#ffb51f', bad: '#5e0b26' }[cls(c.i)];
+      return `<g class="slot ${on && n >= c.s && n < c.e ? 'on' : ''}" style="--i:${k}" data-a="slot" data-v="${k}" tabindex="0" role="button" aria-label="${t(D.chog[c.i])}, ${span(c.s, c.e).replace(/<[^>]+>/g, '')}"><path d="${arc(150, 196, a + .008, b - .008)}" fill="${col}"/><g transform="rotate(${(m * 180 / Math.PI).toFixed(2)}) translate(0 -173) rotate(${flip ? 180 : 0})"><text text-anchor="middle" dominant-baseline="central" font-size="${Math.min(17, ((b - a) * 173 - 5) / (S.lang === 'gu' ? 2.6 : D.chog[c.i][0].length * .56)).toFixed(1)}" style="fill:${cls(c.i) === 'ok' ? '#3a1500' : '#fff'}">${t(D.chog[c.i])}</text></g></g>`; }).join('');
+    const ring = (w, c) => `<path d="${arc(136, 144, ang(w[0]), ang(w[1]))}" fill="${c}"/>`;
+    const ab = d.good.find(x => x.id === 'abhijit'), hz = -130 * Math.cos(ang(d.sr)), y2 = -130 * Math.cos(ang(d.ss));
+    const x1 = 130 * Math.sin(ang(d.sr)), x2 = 130 * Math.sin(ang(d.ss)), big = d.D > DAY / 2 ? 1 : 0;
+    const ha = ang(n) * 180 / Math.PI, isDay = n < d.ss;
+    const stars = [[18, 100], [-34, 96], [66, 82], [-74, 74], [96, 40], [-100, 36], [44, 104], [-10, 116]].map(([x, y], k) => `<circle cx="${x}" cy="${y}" r="${1.4 + k % 3 * .5}" fill="#fff" opacity=".8"/>`).join('');
+    const clock = x => { const l = P.local(Math.round(x / MIN) * MIN, S.loc.tz), h = l.getUTCHours(); return N(`${S.h24 ? h : h % 12 || 12}:${String(l.getUTCMinutes()).padStart(2, '0')}`); };
+    const my = Math.min(100, hz + 19), mark = (x, k) => `<g class="mk" data-x="${x}" style="opacity:${+(Math.abs(x - n) > 55 * MIN)}" transform="translate(${(k * Math.sqrt(107 * 107 - my * my)).toFixed(1)} ${my.toFixed(1)})"><text text-anchor="middle" dominant-baseline="central" font-size="16">${clock(x)}</text></g>`;
+    return `<svg class="dial" viewBox="-214 -214 428 428" role="group" aria-label="${T('Choghadiya dial, sunrise to sunrise', 'ચોઘડિયાં, સૂર્યોદયથી સૂર્યોદય')}">
+      <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc93d"/><stop offset="1" stop-color="#ff7a3c"/></linearGradient><clipPath id="disc"><circle r="130"/></clipPath></defs>
+      <circle r="207" fill="#7a0826"/><g class="slots16">${slots}</g>${ring(d.rahu, '#000')}${ab ? ring([ab.s, ab.e], '#ffd964') : ''}
+      <circle r="130" fill="#2f0a3a"/><g clip-path="url(#disc)">${stars}<path d="M${x1.toFixed(1)} ${hz.toFixed(1)}A130 130 0 ${big} 1 ${x2.toFixed(1)} ${y2.toFixed(1)}Z" fill="url(#sky)"/></g>${mark(d.sr, -1)}${mark(d.ss, 1)}
+      <circle r="80" fill="#1d0526"/><g class="mid">${mid(d, n, on)}</g>
+      <g class="hand" style="transform:rotate(${ha.toFixed(2)}deg)"><path d="M-9 -124L0 -146L9 -124Z" fill="#fff"/><circle class="bead" cy="-115" r="13" fill="${isDay ? '#fff2b3' : '#e7dcff'}" stroke="#fff" stroke-width="2"/><circle class="grab" cy="-122" r="34" fill="transparent"/></g></svg>`;
+  }
+  // slide to any time of the day
+  function scrub(d, live) {
+    const n = S.at ?? (live ? now() : d.sr), v = Math.round((n - d.sr) / MIN);
+    return `<div class="scrub"><label for="scr">${T('Check any time', 'કોઈ પણ સમય જુઓ')}</label><output id="scrt">${tm(n, d.dn)}</output><input type="range" id="scr" min="0" max="${Math.floor((d.nsr - d.sr) / MIN) - 1}" step="1" value="${v}" aria-valuetext="${tm(n, d.dn).replace(/<[^>]+>/g, '')}"><button data-a="atnow" id="atnow" ${S.at == null ? 'hidden' : ''}>${live ? T('Back to now', 'અત્યારે પર પાછા') : T('Clear', 'કાઢો')}</button></div>`;
+  }
+  const legend = () => `<div class="leg">${[['#0b8f86', T('Good', 'શુભ')], ['#ffb51f', T('Okay', 'મધ્યમ')], ['#5e0b26', T('Avoid', 'અશુભ')], ['#000', t(D.times.rahu)], ['#ffd964', t(D.times.abhijit)]].map(([c, l], i) => `<span><i style="background:${c}" class="${i > 2 ? 'l' : ''}"></i>${l}</span>`).join('')}</div>`;
+
+  /* ---------- is now a good time ---------- */
+  const usable = (d, a, b) => { let r = [[a, b]]; for (const x of d.avoid) if (['rahu', 'kaal', 'vaar', 'ratri'].includes(x.id) || (x.id === 'bhadra' && x.x === 'earth')) r = r.flatMap(([s, e]) => x.s >= e || x.e <= s ? [[s, e]] : [[s, x.s], [x.e, e]].filter(q => q[1] - q[0] > 5 * MIN)); return r; };
+  const goods = d => d.chog.filter(c => cls(c.i) !== 'bad').flatMap(c => usable(d, c.s, c.e).map(([s, e]) => ({ i: c.i, s, e })));
+  const ticking = (x, a, b) => { const q = Math.max(0, Math.floor((x - now()) / 1000)), z = v => String(v).padStart(2, '0'); return a + N(`${Math.floor(q / 3600) ? Math.floor(q / 3600) + ':' : ''}${z(Math.floor(q / 60) % 60)}:${z(q % 60)}`) + b; };
+  function verdict(d, live) {
+    const ask = S.at != null, n = S.at ?? now(), list = goods(d).concat(live || ask ? goods(p.day(d.dn + 1)) : []), ref = live && !ask ? today() : d.dn;
+    const tick = (x, a, b) => ask ? '' : `<p class="tick" data-t="${x}" data-w="${a}|${b}">${ticking(x, a, b)}</p>`, at = ask ? tm(n, ref) : '';
+    const line = x => `<b>${t(D.chog[x.i])}, ${span(x.s, x.e, ref)}</b>`;
+    if (!live && !ask) { const g = list.filter(x => cls(x.i) === 'good' && x.s < d.ss)[0]; return g ? `<div class="verdict good"><p>${T('First good daytime slot', 'દિવસનો પહેલો સારો સમય')}</p>${line(g)}</div>` : ''; }
+    const c = list.find(x => x.s <= n && x.e > n), nx = list.find(x => x.s > n), why = d.avoid.filter(x => x.s <= n && x.e > n), br = why.find(x => ['rahu', 'kaal', 'vaar', 'ratri'].includes(x.id)), sl = d.chog.find(x => x.s <= n && x.e > n), bh = why.find(x => x.id === 'bhadra' && x.x === 'earth');
+    if (c && !bh) return `<div class="verdict good"><p>${ask ? T(`At ${at}: good time`, `${at}: સારો સમય`) : T('Good time now', 'અત્યારે સારો સમય છે')}</p><b>${T(`${t(D.chog[c.i])} until ${tm(c.e, ref)}`, `${t(D.chog[c.i])}, ${tm(c.e, ref)} સુધી`)}</b>${tick(c.e, T('Ends in ', ''), T('', ' બાકી'))}<p>${D.chog[c.i][T(3, 4)]}</p></div>`;
+    const name = bh ? t(D.times.bhadra) : br ? t(D.times[br.id]) : t(D.chog[sl.i]) + T(' choghadiya', ' ચોઘડિયું');
+    return `<div class="verdict"><p>${ask ? T(`At ${at}: avoid. ${name} is on.`, `${at}: ટાળો. ${name} ચાલે છે.`) : T(`Wait. ${name} is on now.`, `થોભો. અત્યારે ${name} ચાલે છે.`)}</p>${nx ? `<b>${T(`Next good: ${t(D.chog[nx.i])}, ${tm(nx.s, ref)}`, `હવે પછી: ${t(D.chog[nx.i])}, ${tm(nx.s, ref)}`)}</b>${tick(nx.s, T('Starts in ', ''), T('', ' પછી શરૂ'))}` : ''}</div>`;
+  }
+  const evOn = dn => F.list(p, P.fromDn(dn).y).filter(x => x.dn === dn);
+
+  /* ---------- Today ---------- */
+  function hero() {
+    const isT = S.dn === today(), d0 = p.day(S.dn), d = isT ? liveDay() : d0, ev = evOn(S.dn).filter(x => x.c !== 'sank').slice(0, 4);
+    return `${TORAN}${DOTS}<div class="wrap"><div class="txt">
+      <div class="when"><button data-a="day" data-v="-1" aria-label="${T('Day before', 'આગલો દિવસ')}">‹</button><label>${long(S.dn)}<input type="date" id="pick" aria-label="${T('Choose a date', 'તારીખ પસંદ કરો')}" min="1950-01-01" max="2099-12-31" value="${new Date(S.dn * DAY).toISOString().slice(0, 10)}"></label><button data-a="day" data-v="1" aria-label="${T('Day after', 'પછીનો દિવસ')}">›</button>${isT ? '' : `<button data-a="now">${T('Today', 'આજે')}</button>`}</div>
+      <h1>${gdate(d0)}</h1><p class="sub">${T('Vikram Samvat', 'વિક્રમ સંવત')} ${N(d0.vs)}${d0.vriddhi ? T(', repeated tithi', ', વૃદ્ધિ તિથિ') : ''}${d0.tithis[1] && d0.tithis[1].s < d0.nsr ? T(`. ${tithi(d0.tithis[1].i)} starts at ${tm(d0.tithis[1].s, S.dn)}`, `. ${tithi(d0.tithis[1].i)} ${tm(d0.tithis[1].s, S.dn)} થી`) : ''}${d0.lost != null ? T(`. ${tithi(d0.lost)} is skipped`, `. ${tithi(d0.lost)}નો ક્ષય`) : ''}</p>
+      </div><div class="dialbox">${dial(d, isT)}${scrub(d, isT)}${legend()}</div><div class="say"><div id="ver">${verdict(d, isT)}</div>${ev.length ? `<div class="chips">${ev.map(x => `<span>${t(x.n)}</span>`).join('')}</div>` : ''}</div></div>`;
+  }
+  function limb(label, items, name, d, extra) {
+    const n = now(), live = d.dn === today() && n >= d.sr, c = live ? p.at(items, n) : items[0], k = items.indexOf(c), nx = items[k + 1], pc = live ? (n - c.s) / (c.e - c.s) * 100 : (d.sr - c.s) / (c.e - c.s) * 100;
+    return `<div class="limb"><span class="soft">${label}</span><strong>${name(c)}</strong><div class="bar"><i style="width:${Math.max(2, Math.min(100, pc)).toFixed(0)}%"></i></div><p>${T(`until ${tm(c.e, d.dn)}`, `${tm(c.e, d.dn)} સુધી`)}${nx ? T(`, then ${name(nx)}`, `, પછી ${name(nx)}`) : ''}</p>${extra ? `<p class="soft">${extra(c)}</p>` : ''}</div>`;
+  }
+  const merge = l => l.filter(x => x.e - x.s > MIN).reduce((o, x) => { const q = o.find(y => y.id === x.id && y.x === x.x && Math.abs(y.e - x.s) < MIN); if (q) q.e = x.e; else o.push({ ...x }); return o; }, []);
+  const row = (x, d, bad) => { const n = now(), w = D.times[x.id], on = x.s <= n && x.e > n; return `<li class="row ${on ? 'on ' + (bad ? 'no' : '') : ''}"><b>${t(w)}${on ? `<span class="tag ${bad ? '' : 'g'}">${T('Now', 'અત્યારે')}</span>` : ''}</b><span class="t">${x.s <= d.sr && x.e >= d.nsr ? T('All day', 'આખો દિવસ') : span(x.s, x.e, d.dn)}</span><small>${w[T(2, 3)]}${x.x ? T(' (', ' (') + t(D.bhadraIn[x.x]) + ')' : ''}</small></li>`; };
+  const slotRow = (c, d) => { const n = now(), v = c.vela ? `<span class="tag">${t(D.times[c.vela])}</span>` : '', r = c.s < d.rahu[1] - MIN && c.e > d.rahu[0] + MIN ? `<span class="tag">${t(D.times.rahu)}</span>` : ''; return `<li class="slotr ${cls(c.i)} ${n >= c.s && n < c.e ? 'now' : ''}" style="--p:${Math.max(0, Math.min(1, (n - c.s) / (c.e - c.s))).toFixed(3)}"><b>${t(D.chog[c.i])}</b><div><span>${span(c.s, c.e, d.dn)}</span><span>${v}${r}</span></div></li>`; };
+  function chogBlock(d) {
+    const hr = S.view === 'hora', half = nt => hr ? d.hora.filter(x => x.night === nt).map(c => { const n = now(); return `<li class="slotr ${[5, 1, 3, 2].includes(c.i) ? 'good' : 'bad'} ${n >= c.s && n < c.e ? 'now' : ''}"><b>${t(D.graha[D.hora[c.i]])}</b><div><span>${span(c.s, c.e, d.dn)}</span><small class="soft">${t(D.horaUse[c.i])}</small></div></li>`; }).join('') : d.chog.filter(x => x.night === nt).map(c => slotRow(c, d)).join('');
+    return `<div class="head"><h2>${hr ? T('Hora', 'હોરા') : T('Choghadiya', 'ચોઘડિયાં')}</h2>${seg([['chog', T('Choghadiya', 'ચોઘડિયાં')], ['hora', T('Hora', 'હોરા')]], hr ? 'hora' : 'chog', 'view')}</div>
+      <div class="two"><div><h3>${T('Day', 'દિવસ')} <span class="soft">${span(d.sr, d.ss)}</span></h3><ul class="cho">${half(false)}</ul></div><div><h3>${T('Night', 'રાત')} <span class="soft">${span(d.ss, d.nsr)}</span></h3><ul class="cho">${half(true)}</ul></div></div>`;
+  }
+  const LET = ['A, L, E', 'B, V, U', 'K, Chh, Gh', 'D, H', 'M, T', 'P, Th, N', 'R, T', 'N, Y', 'Bh, Dh, F', 'Kh, J', 'G, S, Sh', 'D, Ch, Z, Th'];
+  function chandrabal(r) { return D.rashi.map((x, i) => [P.mod(r - i, 12) + 1, i]).filter(([k]) => [1, 3, 6, 7, 10, 11].includes(k)).map(([, i]) => t(D.rashi[i])).join(', '); }
+  function facts(d) {
+    const r = d.rashis[0], f = [[T('Sunrise', 'સૂર્યોદય'), tm(d.sr)], [T('Sunset', 'સૂર્યાસ્ત'), tm(d.ss)], [T('Moonrise', 'ચંદ્રોદય'), tm(d.moonrise, d.dn)], [T('Moonset', 'ચંદ્રાસ્ત'), tm(d.moonset, d.dn)],
+      [T('Moon rashi', 'ચંદ્ર રાશિ'), `${t(D.rashi[r.i])}${r.e < d.nsr ? T(` until ${tm(r.e, d.dn)}`, `, ${tm(r.e, d.dn)} સુધી`) : ''}`], [T('Letters for a baby born today', 'આજે જન્મેલા બાળકના અક્ષર'), d.rashis.map(x => S.lang === 'gu' ? D.rashi[x.i][3] : LET[x.i]).join(T(' or ', ' અથવા '))],
+      [T('Sun rashi', 'સૂર્ય રાશિ'), t(D.rashi[d.sunSign])], [T('Day length', 'દિનમાન'), left(d.D)], [T('Season', 'ઋતુ'), t(D.ritu[d.ritu])], [T('Half of the year', 'અયન'), d.uttarayan ? T('Uttarayan', 'ઉત્તરાયણ') : T('Dakshinayan', 'દક્ષિણાયન')],
+      [T('Do not start travel towards', 'દિશા શૂળ'), t(D.shool[d.w])], [T('Good Moon for', 'ચંદ્રબળ આ રાશિને'), chandrabal(r.i)], [T('Year name', 'સંવત્સર'), (S.lang === 'gu' ? D.samvatsar : D.samvatsarEn)[(d.vs + 8) % 60]], [T('Shak Samvat', 'શક સંવત'), N(d.shak)], [T('Jain Vir Samvat', 'જૈન વીર સંવત'), N(d.vs + 470)]];
+    return `<dl class="facts">${f.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`;
+  }
+  function vToday() {
+    const d = p.day(S.dn), all = evOn(S.dn);
+    return `<section class="hero" id="hero">${hero()}</section>
+    <a class="askbar" id="askbar" href="#ask" hidden>${CHAT}<span><b>${T('Ask the panchang', 'પંચાંગને પૂછો')}</b>${T('Wedding dates, vrat, a good time to travel', 'લગ્નનાં મુહૂર્ત, વ્રત, મુસાફરીનો સારો સમય')}</span></a>
+    ${all.length ? `<section class="band"><div class="wrap"><h2>${T('On this day', 'આ દિવસે')}</h2><div style="margin-top:14px">${all.map(x => evRow(x, true)).join('')}</div></div></section>` : ''}
+    <section class="band ${all.length ? 'tint' : ''}"><div class="wrap"><div class="head"><h2>${T('Panchang', 'પંચાંગ')}</h2><button class="btn" data-a="copy">${T('Copy for WhatsApp', 'વૉટ્સએપ માટે કૉપી')}</button></div><div class="limbs">
+      ${limb(T('Tithi', 'તિથિ'), d.tithis, x => tithi(x.i), d)}${limb(T('Nakshatra', 'નક્ષત્ર'), d.naks, x => t(D.nak[x.i]), d, c => T('Letters: ', 'અક્ષર: ') + D[T('akshEn', 'aksh')][c.i].join(', '))}
+      ${limb(T('Yog', 'યોગ'), d.yogas, x => t(D.yoga[x.i]), d)}${limb(T('Karan', 'કરણ'), d.karans, x => t(D.karan[D.karanOf(x.i)]), d)}</div></div></section>
+    <section class="band ${all.length ? '' : 'tint'}"><div class="wrap two"><div><h2 class="titleg">${T('Good times', 'શુભ સમય')}</h2><ul style="margin-top:14px">${merge(d.good).map(x => row(x, d)).join('')}</ul></div><div><h2 class="titleb">${T('Times to avoid', 'ટાળવાનો સમય')}</h2><ul style="margin-top:14px">${merge(d.avoid).map(x => row(x, d, true)).join('')}</ul></div></div></section>
+    <section class="band ${all.length ? 'tint' : ''}" id="chog"><div class="wrap">${chogBlock(d)}</div></section>
+    <section class="band ${all.length ? '' : 'tint'}"><div class="wrap"><h2 style="margin-bottom:16px">${T('Sun, Moon and year', 'સૂર્ય, ચંદ્ર અને સંવત')}</h2>${facts(d)}</div></section>`;
+  }
+  function plain(dn) {
+    const d = p.day(dn), z = s => s.replace(/<[^>]+>/g, ''), g = id => d.avoid.filter(x => x.id === id).map(x => z(span(x.s, x.e, dn))).join(', '), ab = d.good.find(x => x.id === 'abhijit');
+    return [`*${T('Gujarati Panchang', 'ગુજરાતી પંચાંગ')}, ${t(S.loc.n)}*`, long(dn), `${gdate(d)}, ${T('Samvat', 'સંવત')} ${N(d.vs)}`, ...evOn(dn).filter(x => x.c !== 'sank').map(x => '* ' + t(x.n)), '', `${T('Tithi', 'તિથિ')}: ${d.tithis.map(x => tithi(x.i) + z(T(` until ${tm(x.e, dn)}`, ` ${tm(x.e, dn)} સુધી`))).join(', ')}`, `${T('Nakshatra', 'નક્ષત્ર')}: ${d.naks.map(x => t(D.nak[x.i]) + z(T(` until ${tm(x.e, dn)}`, ` ${tm(x.e, dn)} સુધી`))).join(', ')}`, `${T('Sunrise', 'સૂર્યોદય')} ${tm(d.sr)}, ${T('sunset', 'સૂર્યાસ્ત')} ${tm(d.ss)}`, `${t(D.times.rahu)}: ${g('rahu')}`, `${t(D.times.kaal)}: ${g('kaal')}`, ab ? `${t(D.times.abhijit)}: ${z(span(ab.s, ab.e, dn))}` : '', '', `${T('Good choghadiya', 'સારાં ચોઘડિયાં')}:`, ...goods(d).filter(x => x.s < d.ss).map(x => `${t(D.chog[x.i])} ${z(span(x.s, x.e, dn))}`)].filter((x, i, a) => x || a[i - 1]).join('\n');
+  }
+
+  /* ---------- event rows ---------- */
+  function evRow(x, noDate) {
+    const d = P.fromDn(x.dn), s = p.sun(x.dn), w = [];
+    if (x.win) w.push((x.c === 'grahan' ? T('Seen here ', 'અહીં દેખાશે ') : x.id === 'pushya' ? '' : T('Puja time ', 'પૂજાનો સમય ')) + span(x.win[0], x.win[1], x.dn));
+    if (x.bhadra > (x.win || [Infinity])[0]) w.push(T(`Bhadra also runs until ${tm(x.bhadra, x.dn)}, so ask your mandir which time they follow.`, `ભદ્રા ${tm(x.bhadra, x.dn)} સુધી છે, એટલે મંદિરમાં સમય પૂછી લેવો.`));
+    if (x.parana) w.push(T('Parana ', 'પારણાં ') + `${dm(P.dnOf(x.parana[0], S.loc.tz))}, ` + span(...x.parana));
+    if (x.vaish) w.push(T(`Vaishnav fast on ${dm(x.vaish)}`, `વૈષ્ણવ અગિયારસ ${dm(x.vaish)}`));
+    if (x.full) w.push(T('Full moon at ', 'પૂર્ણ ચંદ્ર ') + tm(x.full, x.dn)); if (x.dark) w.push(T('New moon at ', 'અમાસ પૂરી ') + tm(x.dark, x.dn));
+    if (x.at) w.push(T('Sun changes rashi at ', 'સૂર્ય પ્રવેશ ') + tm(x.at, x.dn));
+    if (x.e) { const k = { total: ['Total', 'ખગ્રાસ'], partial: ['Partial', 'ખંડગ્રાસ'], annular: ['Ring', 'કંકણાકૃતિ'], hybrid: ['Hybrid', 'મિશ્ર'], penumbral: ['Faint shadow only', 'છાયા ગ્રહણ'] }[x.e.lk || x.e.kind]; w.push(t(k)); if (x.e.sutak) w.push(T('Sutak from ', 'સૂતક ') + tm(x.e.sutak, x.dn) + T('', ' થી')); }
+    const big = x.c === 'big' || x.big ? 'big' : '';
+    return `<button class="ev ${x.c} ${big} ${x.dn < today() && !noDate ? 'past' : ''}" data-a="open" data-v="${x.dn}"><span class="d"><b>${N(d.d)}</b><small>${t(D.dshort[d.w])}</small></span><span><h3>${t(x.n)}</h3><p>${t(x.d)}</p>${w.length ? `<p class="w">${w.join('<br>')}</p>` : ''}${x.seg ? `<p>${tithi(x.seg.i)}: ${span(x.seg.s, x.seg.e, x.dn)}</p>` : noDate ? '' : `<p>${gdate(s)}</p>`}</span></button>`;
+  }
+
+  /* ---------- Month ---------- */
+  function monthDays() {
+    if (S.cal === 'en') { const a = P.toDn(S.cy, S.cm, 1), b = S.cm === 12 ? P.toDn(S.cy + 1, 1, 1) : P.toDn(S.cy, S.cm + 1, 1); return { a, b, title: `${t(D.gmonths[S.cm - 1])} ${N(S.cy)}` }; }
+    const M = p.sun(S.gm || S.sel).mo; let a = P.dnOf(M.s, S.loc.tz); while (p.sun(a).mo.s !== M.s && p.sun(a).sr < M.e) a++; let b = a + 27; while (p.sun(b).sr < M.e) b++;
+    return { a, b, title: `${mon(M)}, ${T('Samvat', 'સંવત')} ${N(p.sun(a + 1).vs)}` };
+  }
+  function vMonth() {
+    const { a, b, title } = monthDays(), td = today(), cells = [], ys = [...new Set([P.fromDn(a).y, P.fromDn(b - 1).y])], ev = ys.flatMap(y => F.list(p, y)).filter(x => x.dn >= a && x.dn < b);
+    if (S.sel < a || S.sel >= b) S.sel = td >= a && td < b ? td : a;
+    for (let k = 0; k < P.fromDn(a).w; k++) cells.push('<span></span>');
+    for (let dn = a; dn < b; dn++) {
+      const s = p.sun(dn), e = ev.filter(x => x.dn === dn && x.c !== 'sank'), big = e.find(x => x.c === 'big' || (x.big && x.c !== 'vrat' && x.c !== 'yog')), c = big ? 'big' : s.ti === 14 ? 'punam' : s.ti === 29 ? 'amas' : '';
+      cells.push(`<button class="cell ${c} ${dn === td ? 'today' : ''}" data-a="sel" data-v="${dn}" aria-pressed="${dn === S.sel}" aria-label="${long(dn)}, ${gdate(s)}${e.length ? ', ' + e.map(x => t(x.n)).join(', ') : ''}"><b>${N(s.d)}</b><span>${S.lang === 'gu' ? (s.ti === 14 || s.ti === 29 ? tithi(s.ti) : `${t(pk(s.ti))} ${N(s.ti % 15 + 1)}`) : s.ti === 14 || s.ti === 29 ? tithi(s.ti) : `${t(pk(s.ti))} ${s.ti % 15 + 1}`}</span><em>${e[0] && e[0].c !== 'punam' && e[0].c !== 'amas' ? t(e[0].n) : ''}</em><i class="${e.length ? '' : 'none'}"></i></button>`);
+    }
+    const d = p.day(S.sel), e = evOn(S.sel), list = ev.filter(x => !['vrat', 'sank'].includes(x.c) || x.big);
+    return `<section class="band"><div class="wrap"><div class="head"><h2>${title}</h2>${seg([['en', T('English month', 'અંગ્રેજી મહિનો')], ['gu', T('Gujarati month', 'ગુજરાતી મહિનો')]], S.cal, 'cal')}</div>
+      <div class="when" style="margin-bottom:14px"><button class="btn" data-a="mon" data-v="-1" aria-label="${T('Month before', 'આગલો મહિનો')}">‹</button><button class="btn" data-a="mon" data-v="0">${T('This month', 'આ મહિનો')}</button><button class="btn" data-a="mon" data-v="1" aria-label="${T('Month after', 'પછીનો મહિનો')}">›</button></div>
+      <div class="grid">${D.dshort.map((x, i) => `<span class="dw ${i ? '' : 'su'}">${t(x)}</span>`).join('')}${cells.join('')}</div>
+      <div class="key"><span><i style="background:var(--kum)"></i>${T('Festival', 'તહેવાર')}</span><span><i style="background:var(--mari)"></i>${T('Punam', 'પૂનમ')}</span><span><i style="background:#2f0a3a"></i>${T('Amas', 'અમાસ')}</span><span><i style="background:var(--teal);width:9px;height:9px;border-radius:50%"></i>${T('Something on this day', 'આ દિવસે કંઈક છે')}</span></div>
+      <div class="sheet"><div class="head" style="margin:0"><div><h3 class="soft">${long(S.sel)}</h3><h2>${gdate(d)}</h2></div><button class="btn main" data-a="open" data-v="${S.sel}">${T('Open full day', 'આખો દિવસ જુઓ')}</button></div>
+      <ul style="margin-top:12px"><li class="row"><b>${T('Nakshatra', 'નક્ષત્ર')}</b><span class="t">${d.naks.map(x => t(D.nak[x.i])).join(T(', then ', ', પછી '))}</span></li><li class="row"><b>${T('Sunrise and sunset', 'સૂર્યોદય અને સૂર્યાસ્ત')}</b><span class="t">${span(d.sr, d.ss)}</span></li><li class="row"><b>${t(D.times.rahu)}</b><span class="t">${span(...d.rahu)}</span></li>${e.map(x => `<li class="row"><b>${t(x.n)}</b><small>${t(x.d)}</small></li>`).join('')}</ul></div></div></section>
+      <section class="band tint"><div class="wrap"><h2 style="margin-bottom:16px">${T('Main days this month', 'આ મહિનાના મુખ્ય દિવસો')}</h2><div class="months halves">${[list.slice(0, Math.ceil(list.length / 2)), list.slice(Math.ceil(list.length / 2))].map(l => `<div>${l.map(x => evRow(x)).join('')}</div>`).join('')}</div></div></section>`;
+  }
+
+  /* ---------- Festivals ---------- */
+  const FF = { main: ['Main festivals', 'મુખ્ય તહેવારો', x => x.c === 'big' || x.c === 'fest'], agi: ['Agiyaras', 'અગિયારસ', x => x.c === 'agiyaras'], moon: ['Punam and Amas', 'પૂનમ અને અમાસ', x => x.c === 'punam' || x.c === 'amas'], vrat: ['Vrat', 'વ્રત', x => x.c === 'vrat'], gra: ['Grahan', 'ગ્રહણ', x => x.c === 'grahan'], gold: ['Gold days', 'સોનું ખરીદવા', x => x.c === 'yog' || ['akhatrij', 'dhan', 'dussehra', 'bestu'].includes(x.id)], sank: ['Sankranti', 'સંક્રાંતિ', x => x.c === 'sank' || x.id === 'sank9'], civ: ['Holidays', 'જાહેર દિવસો', x => x.c === 'civic'], all: ['Everything', 'બધું', () => true] };
+  function evList() {
+    const q = S.fq.trim().toLowerCase(), l = F.list(p, S.fy).filter(x => q ? (x.n[0] + ' ' + x.n[1]).toLowerCase().includes(q) : FF[S.ff][2](x));
+    if (!l.length) return `<p class="empty">${q ? T('No festival with that name this year. Try a shorter word, or change the year.', 'આ નામનો તહેવાર મળ્યો નથી. ટૂંકો શબ્દ લખો અથવા વર્ષ બદલો.') : T('None this year.', 'આ વર્ષે નથી.')}</p>`;
+    return `<div class="months">${D.gmonths.map((m, i) => { const e = l.filter(x => P.fromDn(x.dn).m === i + 1); return e.length ? `<div><h2 style="margin-bottom:10px">${t(m)}</h2>${e.map(x => evRow(x)).join('')}</div>` : ''; }).join('')}</div>`;
+  }
+  function yearNav(k) { return `<div class="when"><button class="btn" data-a="yr" data-k="${k}" data-v="-1" aria-label="${T('Year before', 'આગલું વર્ષ')}">‹</button><b style="font:400 24px var(--disp);padding:0 8px">${N(S[k])}</b><button class="btn" data-a="yr" data-k="${k}" data-v="1" aria-label="${T('Year after', 'પછીનું વર્ષ')}">›</button></div>`; }
+  function vFest() {
+    const td = today(), y = P.fromDn(td).y, nx = [...F.list(p, y), ...F.list(p, y + 1)].find(x => x.dn >= td && x.c === 'big'), n = nx.dn - td;
+    return `<section class="next hero">${TORAN}${DOTS}<div class="wrap"><div><p>${T('Next big festival', 'હવે પછીનો મોટો તહેવાર')}</p><h1>${t(nx.n)}</h1><p>${long(nx.dn)}. ${t(nx.d)}</p></div><div><div class="count">${N(n)}</div><p>${n === 1 ? T('day to go', 'દિવસ બાકી') : T('days to go', 'દિવસ બાકી')}</p></div></div></section>
+      <section class="band"><div class="wrap"><div class="head"><h2>${T('Festivals and vrat', 'તહેવાર અને વ્રત')}</h2>${yearNav('fy')}</div><div class="tools"><input class="find" id="fq" type="search" placeholder="${T('Find a festival, such as Diwali', 'તહેવાર શોધો, જેમ કે દિવાળી')}" aria-label="${T('Find a festival', 'તહેવાર શોધો')}" value="${esc(S.fq)}">${seg(Object.entries(FF).map(([k, v]) => [k, t(v)]), S.ff, 'ff')}</div><div id="evs">${evList()}</div>
+      <div style="margin-top:28px" id="icsBox" ${window.claude?.use && !dl ? 'hidden' : ''}><button class="btn main" data-a="ics">${T(`Save ${S.fy} festivals to your phone calendar`, `${N(S.fy)}ના તહેવાર ફોન કૅલેન્ડરમાં સાચવો`)}</button></div></div></section>`;
+  }
+
+  /* ---------- Muhurat ---------- */
+  const pct = (x, y) => Math.max(0, Math.min(100, (x - P.wall(P.toDn(y, 1, 1), 0, 0, S.loc.tz)) / (P.toDn(y + 1, 1, 1) - P.toDn(y, 1, 1)) / DAY * 100));
+  function vMuh() {
+    const o = D.occ.find(x => x.id === S.occ), all = p.muhurat(S.my, o), td = today(), list = all.filter(x => (!S.best || x.best) && x.dn >= td), bl = p.blocks(S.my).filter(x => o.block.includes(x.id) || (o.soft || []).includes(x.id)), ids = [...new Set(bl.map(x => x.id))], fut = [0, 1].flatMap(k => p.muhurat(P.fromDn(td).y + k, o)).filter(x => x.dn >= td), nx = fut.find(x => x.best) || fut[0];
+    const past = all.filter(x => x.dn < td).length;
+    return `<section class="next hero">${TORAN}${DOTS}<div class="wrap"><div><p>${t(o.n)}: ${T('next strong date', 'હવે પછીની સારી તારીખ')}</p><h1>${nx ? `${dm(nx.dn)} ${N(P.fromDn(nx.dn).y)}` : T('None soon', 'નજીકમાં નથી')}</h1><p>${nx ? `${t(D.days[P.fromDn(nx.dn).w])}. ${gdate(p.sun(nx.dn))}, ${nx.naks.map(i => t(D.nak[i])).join(', ')}` : ''}</p></div><div><div class="count">${N(all.length - past)}</div><p>${T(`dates left in ${S.my}`, `તારીખ બાકી, ${N(S.my)}`)}</p></div></div></section>
+    <section class="band tint"><div class="wrap"><h2 style="margin-bottom:16px">${T('What is the occasion?', 'કયો પ્રસંગ છે?')}</h2><div class="occ">${D.occ.map(x => `<button data-a="occ" data-v="${x.id}" aria-pressed="${x.id === S.occ}">${t(x.n)}</button>`).join('')}</div></div></section>
+    <section class="band"><div class="wrap"><div class="head"><h2>${T('The year at a glance', 'આખું વર્ષ એક નજરે')}</h2>${yearNav('my')}</div><div class="yearbar"><div class="lane ax"><span></span><div class="axis">${D.gmonths.map(m => `<span>${S.lang === 'gu' ? [...new Intl.Segmenter('gu').segment(m[1])].slice(0, 2).map(x => x.segment).join('') : m[0].slice(0, 1)}</span>`).join('')}</div></div>
+      <div class="lane"><span>${T('Good dates (red is best)', 'સારી તારીખ (લાલ ઉત્તમ)')}</span><div class="track">${all.map(x => `<i class="t ${x.best ? 'b' : ''}" style="left:${pct(p.sun(x.dn).sr, S.my).toFixed(2)}%"></i>`).join('')}</div></div>
+      ${ids.map(id => `<div class="lane"><span>${t(D.blocks[id])}</span><div class="track">${bl.filter(x => x.id === id).map(x => { const a = pct(x.s, S.my), b = pct(x.e, S.my); return `<i style="left:${a.toFixed(2)}%;width:${(b - a).toFixed(2)}%" title="${dm(P.dnOf(x.s, S.loc.tz))} ${T('to', 'થી')} ${dm(P.dnOf(x.e, S.loc.tz))}"></i>`; }).join('')}</div></div>`).join('')}</div>
+      ${ids.length ? `<ul style="margin-top:22px" class="facts">${bl.map(x => `<li class="row"><b>${t(D.blocks[x.id])}</b><small><b>${dm(P.dnOf(x.s, S.loc.tz))} ${T('to', 'થી')} ${dm(P.dnOf(x.e, S.loc.tz))}</b><br>${D.blocks[x.id][T(2, 3)]}</small></li>`).join('')}</ul>` : ''}</div></section>
+    <section class="band tint"><div class="wrap"><div class="head"><h2>${t(o.n)}, ${N(S.my)}</h2>${seg([[0, T('All dates', 'બધી તારીખ')], [1, T('Best only', 'ફક્ત ઉત્તમ')]], +S.best, 'best')}</div>
+      ${list.length ? `<div class="months">${D.gmonths.map((m, i) => { const e = list.filter(x => P.fromDn(x.dn).m === i + 1); return e.length ? `<div><h2 style="margin-bottom:10px">${t(m)}</h2>${e.map(mRow).join('')}</div>` : ''; }).join('')}</div>` : `<p class="empty">${T('No dates left. Try all dates, or the next year.', 'કોઈ તારીખ બાકી નથી. બધી તારીખ અથવા આવતું વર્ષ જુઓ.')}</p>`}
+      <p class="soft" style="margin-top:26px;max-width:72ch">${o.id === 'namkaran' ? T('On the 11th or 12th day after birth no muhurat is needed. Use these dates if the naming is later.', 'જન્મ પછી 11મા કે 12મા દિવસે મુહૂર્ત જોવાની જરૂર નથી. મોડું થાય તો આ તારીખો લેવી.') : o.id === 'babri' ? T('Daytime only, by common muhurat rules. Many families go by their kuldevi custom, so ask your pandit before you book.', 'માત્ર દિવસે, સામાન્ય મુહૂર્ત નિયમ પ્રમાણે. ઘણા પરિવાર કુળદેવીની રીત પ્રમાણે કરે છે, એટલે નક્કી કરતાં પહેલાં ગોર મહારાજને પૂછો.') : o.id === 'janoi' ? T('Morning is best, midday is fine, late afternoon is avoided. For the eldest son, skip the weeks when the Sun is in Vrushabh (mid May to mid June). Follows common muhurat rules. Ask your pandit before you book.', 'સવાર ઉત્તમ, બપોર ચાલે, સાંજ પહેલાંનો સમય ટાળવો. મોટા દીકરા માટે સૂર્ય વૃષભમાં હોય તે દિવસો ટાળવા (મે મધ્યથી જૂન મધ્ય). સામાન્ય મુહૂર્ત નિયમ પ્રમાણે. નક્કી કરતાં પહેલાં ગોર મહારાજને પૂછો.') : ['khat', 'dukan', 'sonu', 'simant', 'pravas'].includes(o.id) ? T('This list follows the common muhurat rules. Panchangs differ more here than for weddings, so ask your pandit before you book.', 'આ યાદી સામાન્ય મુહૂર્ત નિયમ પ્રમાણે છે. આમાં પંચાંગો વચ્ચે વધારે ફેર હોય છે, એટલે નક્કી કરતાં પહેલાં ગોર મહારાજને પૂછો.') : o.id === 'vivah' ? T('These dates pass the tithi, nakshatra, yog and planet checks. Lagna and the couple\'s kundli still need your pandit.', 'આ તારીખો તિથિ, નક્ષત્ર, યોગ અને ગ્રહ પ્રમાણે સારી છે. લગ્નશુદ્ધિ અને કુંડળી માટે તમારા ગોર મહારાજને પૂછો.') : T('Vasant Pancham, Akha Trij and Dussehra are self-made muhurats. Many families use them even when they are not in this list.', 'વસંત પંચમી, અખા ત્રીજ અને દશેરા વણજોયાં મુહૂર્ત છે. ઘણા પરિવારો આ યાદી સિવાય પણ તે લે છે.')}</p></div></section>`;
+  }
+  const mRow = x => { const d = P.fromDn(x.dn); return `<button class="md ${x.best ? 'best' : ''}" data-a="open" data-v="${x.dn}"><span class="d"><b>${N(d.d)}</b><small>${t(D.dshort[d.w])}</small></span><span><h3>${x.win.map(w => span(w[0], w[1], x.dn)).join('<br>')}</h3><p class="soft">${gdate(p.sun(x.dn))}. ${x.naks.map(i => t(D.nak[i])).join(', ')}</p>${x.wait ? `<p><span class="tag" style="margin:0">${T(`${t(D.blocks[x.wait])}: many families wait`, `${t(D.blocks[x.wait])}: ઘણા પરિવાર ટાળે છે`)}</span></p>` : ''}${x.slots.length ? `<span class="slots">${x.slots.slice(0, 5).map(s => `<span>${t(D.chog[s.i])} ${span(s.s, s.e, x.dn)}</span>`).join('')}</span>` : ''}</span></button>`; };
+
+  /* ---------- Planets ---------- */
+  const COL = ['#c40f3e', '#0b7f78', '#d06a00', '#5b2a86', '#b3124f', '#2f7d32', '#1d6fa5', '#7a0826', '#b54708', '#374a9c', '#00778a', '#8a3b9b'];
+  const A = l => -l * Math.PI / 180;
+  const spots = pos => { const used = []; return [...pos].sort((a, b) => a.l - b.l).map(x => { let R = 126; while (used.some(u => Math.hypot(u.R * Math.cos(A(u.l)) - R * Math.cos(A(x.l)), u.R * Math.sin(A(u.l)) - R * Math.sin(A(x.l))) < 34.5)) R -= 6; used.push({ R, l: x.l }); return { ...x, R }; }); };
+  const put = x => { const [a, b] = pt(x.R, A(x.l)).split(' '); return `translate(${a}px,${b}px)`; };
+  function wheel(pos) {
+    const r = 205; let o = '';
+    for (let i = 0; i < 12; i++) { const a = A(i * 30 + 30), b = A(i * 30), m = A(i * 30 + 15); o += `<path d="${arc(150, r, a + .008, b - .008)}" fill="${COL[i]}"/><g transform="translate(${pt(178, m)})"><text text-anchor="middle" dominant-baseline="central" font-size="${t(D.rashi[i]).length > 7 ? 12.5 : 15}" fill="#fff">${t(D.rashi[i])}</text></g>`; }
+    const ps = spots(pos);
+    const C = { Sun: ['#ffb51f', '#3a1500'], Moon: ['#fff6da', '#3a1500'], Mars: ['#e0342b', '#fff'], Mercury: ['#2f9e5b', '#fff'], Jupiter: ['#ffd964', '#3a1500'], Venus: ['#ffc4dd', '#3a1500'], Saturn: ['#28356b', '#fff'], Rahu: ['#3b3038', '#fff'], Ketu: ['#8d7f86', '#fff'] };
+    o += ps.map(x => `<g class="gp ${x.b === S.pb ? 'on' : ''}" data-a="gp" data-v="${x.b}" tabindex="0" role="button" aria-label="${t(D.graha[x.b])}, ${t(D.rashi[x.sign])}" style="transform:${put(x)}"><circle r="26" fill="transparent"/><circle class="c" r="17" fill="${C[x.b][0]}" stroke="var(--bg)" stroke-width="2"/><text text-anchor="middle" dominant-baseline="central" font-size="${S.lang === 'gu' ? 11 : 12}" fill="${C[x.b][1]}">${S.lang === 'gu' ? D.graha[x.b][1] : D.graha[x.b][0].slice(0, 3)}</text></g>`).join('');
+    return `<svg class="wheel" viewBox="-210 -210 420 420" role="group" aria-label="${T('Planets in the twelve rashis', 'બાર રાશિમાં ગ્રહો')}"><circle r="148" fill="var(--panel)"/>${o}</svg>`;
+  }
+  const EK = { sign: x => T(`${t(D.graha[x.b])} enters ${t(D.rashi[x.i])}`, `${t(D.graha[x.b])}નો ${t(D.rashi[x.i])}માં પ્રવેશ`), retro: x => T(`${t(D.graha[x.b])} turns back (vakri)`, `${t(D.graha[x.b])} વક્રી`), direct: x => T(`${t(D.graha[x.b])} moves forward (margi)`, `${t(D.graha[x.b])} માર્ગી`), set: x => T(`${t(D.graha[x.b])} sets (ast)`, `${t(D.graha[x.b])}નો અસ્ત`), rise: x => T(`${t(D.graha[x.b])} rises (uday)`, `${t(D.graha[x.b])}નો ઉદય`) };
+  const EN = { sign: x => ({ Jupiter: ['Guru guides weddings, study and children.', 'ગુરુ લગ્ન, ભણતર અને સંતાન પર અસર કરે.'], Saturn: ['Sade Sati and Dhaiya change with this move.', 'સાડાસાતી અને ઢૈયા બદલાય છે.'], Rahu: ['Changes every 18 months. Ketu moves too.', 'દર 18 મહિને બદલાય. કેતુ પણ બદલાય.'], Sun: ['A new Sankranti. Daan and snan.', 'નવી સંક્રાંતિ. દાન અને સ્નાન.'] })[x.b], retro: () => ['Finish old work. Go slow with new deals.', 'જૂનું કામ પૂરું કરો. નવા સોદામાં ઉતાવળ નહીં.'], direct: () => ['Held up work starts to move.', 'અટકેલું કામ આગળ વધે.'], set: x => x.b === 'Jupiter' || x.b === 'Venus' ? ['Weddings, vastu and janoi stop until it rises.', 'ઉદય સુધી લગ્ન, વાસ્તુ અને જનોઈ બંધ.'] : null, rise: x => x.b === 'Jupiter' || x.b === 'Venus' ? ['Weddings can start again after three days.', 'ત્રણ દિવસ પછી લગ્ન ફરી શરૂ.'] : null };
+  const plAt = () => now() + S.po * DAY, bodies = () => P.BODIES.map(b => p.position(b, plAt()));
+  const plRows = pos => pos.map(x => `<button class="pl ${x.b === S.pb ? 'on' : ''}" data-a="gp" data-v="${x.b}"><b>${t(D.graha[x.b])}${S.lang === 'en' ? `<small>${D.graha[x.b][2]}</small>` : ''}</b><span><b>${t(D.rashi[x.sign])}</b><small class="num">${N(Math.floor(x.deg) + '° ' + String(Math.floor(x.deg % 1 * 60)).padStart(2, '0') + "'")}</small></span><span>${t(D.nak[x.nak])}<small>${T('Part ', 'ચરણ ')}${N(x.pada)}${x.retro && !['Rahu', 'Ketu'].includes(x.b) ? `<span class="tag m">${T('Vakri', 'વક્રી')}</span>` : ''}${x.burnt ? `<span class="tag">${T('Ast', 'અસ્ત')}</span>` : ''}</small></span></button>`).join('');
+  const plHead = () => S.po ? T(`Planets on ${dm(P.dnOf(plAt(), S.loc.tz))} ${P.fromDn(P.dnOf(plAt(), S.loc.tz)).y}`, `${dm(P.dnOf(plAt(), S.loc.tz))} ${N(P.fromDn(P.dnOf(plAt(), S.loc.tz)).y)}ના ગ્રહો`) : T('Where the planets are now', 'અત્યારે ગ્રહો ક્યાં છે');
+  function plInfo(pos) {
+    const x = pos.find(q => q.b === S.pb), n = plAt(), y = P.fromDn(P.dnOf(n, S.loc.tz)).y, b = x.b === 'Ketu' ? 'Rahu' : x.b;
+    const e = b === 'Moon' ? null : [0, 1, 2, 3].flatMap(k => p.planets(y + k)[b]?.ev || []).find(q => q.k === 'sign' && q.t > n);
+    const to = e && t(D.rashi[x.b === 'Ketu' ? (e.i + 6) % 12 : e.i]), dn = e && P.dnOf(e.t, S.loc.tz);
+    return `<b>${T(`${t(D.graha[x.b])} is in ${t(D.rashi[x.sign])}, ${t(D.nak[x.nak])} nakshatra`, `${t(D.graha[x.b])} ${t(D.rashi[x.sign])} રાશિમાં, ${t(D.nak[x.nak])} નક્ષત્રમાં`)}</b>${e ? `<br>${T(`Enters ${to} on ${dm(dn)} ${P.fromDn(dn).y}`, `${dm(dn)} ${N(P.fromDn(dn).y)}એ ${to}માં પ્રવેશ`)}` : ''}`;
+  }
+  function plPaint() {
+    const w = $('.wheel'); if (!w) return; const pos = bodies();
+    for (const x of spots(pos)) { const g = w.querySelector(`[data-v="${x.b}"]`); g.style.transform = put(x); g.classList.toggle('on', x.b === S.pb); g.setAttribute('aria-label', `${t(D.graha[x.b])}, ${t(D.rashi[x.sign])}`); }
+    $('#plh').textContent = plHead(); $('#pinfo').innerHTML = plInfo(pos); $('#plt').innerHTML = plRows(pos); const r = $('#psl'); r.value = S.po; r.setAttribute('aria-valuetext', plHead()); $('#pnow').hidden = !S.po;
+  }
+  let run = null;
+  const stop = () => { clearInterval(run); run = null; const b = $('#play'); if (b) b.textContent = T('Play the year', 'વર્ષ ચલાવો'); };
+  const play = () => { if (run) return stop(); if (S.po >= 730) S.po = 0; $('#play').textContent = T('Pause', 'થોભો'); run = setInterval(() => { S.po = Math.min(730, S.po + 1); if (S.tab !== 'planets' || S.po === 730) stop(); plPaint(); }, 50); };
+  function vPlan() {
+    const n = now(), pos = bodies(), sat = p.position('Saturn', n).sign, PL = p.planets(S.py), y0 = P.wall(P.toDn(S.py, 1, 1), 0, 0, S.loc.tz), y1 = P.wall(P.toDn(S.py + 1, 1, 1), 0, 0, S.loc.tz);
+    const lanes = ['Jupiter', 'Saturn', 'Rahu', 'Mars', 'Venus', 'Mercury', 'Sun'].map(b => { let c = PL[b].start.sign, s = y0, o = ''; const push = (e, i) => { if (e > s) { const w = (e - s) / (y1 - y0) * 100; o += `<i style="width:${w.toFixed(2)}%;background:${COL[i]}">${w * 7.2 > t(D.rashi[i]).length * 8 + 4 ? t(D.rashi[i]) : ''}</i>`; s = e; } }; for (const e of PL[b].ev) if (e.k === 'sign') { if (e.t > y0) push(Math.min(e.t, y1), c); c = e.i; if (e.t >= y1) break; } push(y1, c); return `<div class="lane"><span>${t(D.graha[b])}</span><div class="strip">${o}</div></div>`; }).join('');
+    const ev = Object.entries(PL).filter(([b]) => b !== 'Ketu').flatMap(([, v]) => v.ev).filter(e => e.t >= Math.max(y0, S.py === P.fromDn(today()).y ? n - DAY : 0) && e.t < y1).sort((a, b) => a.t - b.t);
+    const my = S.moon, h = P.mod(sat - my, 12) + 1, st = h === 12 ? T('Sade Sati, first phase', 'સાડાસાતી, પહેલો તબક્કો') : h === 1 ? T('Sade Sati, middle phase', 'સાડાસાતી, વચ્ચેનો તબક્કો') : h === 2 ? T('Sade Sati, last phase', 'સાડાસાતી, છેલ્લો તબક્કો') : h === 4 || h === 8 ? T('Dhaiya (small Panoti)', 'ઢૈયા (નાની પનોતી)') : T('No Panoti now', 'હાલ પનોતી નથી');
+    const R = i => t(D.rashi[P.mod(i, 12)]), half = Math.ceil(ev.length / 2);
+    return `<section class="band"><div class="wrap"><h1 id="plh" style="font-size:clamp(32px,5vw,50px);margin-bottom:20px">${plHead()}</h1><div class="two" style="align-items:center"><div>${wheel(pos)}<p id="pinfo" aria-live="polite">${plInfo(pos)}</p><div class="scrub flat"><label for="psl">${T('Move through time', 'સમયમાં આગળ પાછળ')}</label><input type="range" id="psl" min="-730" max="730" step="1" value="${S.po}" aria-valuetext="${plHead()}"><button class="btn" id="play" data-a="play">${T('Play the year', 'વર્ષ ચલાવો')}</button><button class="btn" id="pnow" data-a="pnow" ${S.po ? '' : 'hidden'}>${T('Back to today', 'આજ પર પાછા')}</button></div></div><div id="plt">${plRows(pos)}</div></div></div></section>
+    <section class="band sade"><div class="wrap"><h2>${T(`Shani is in ${R(sat)}`, `શનિ ${R(sat)} રાશિમાં છે`)}</h2><div class="big3"><div><span class="soft">${T('Sade Sati', 'સાડાસાતી')}</span><strong>${R(sat + 1)}, ${R(sat)}, ${R(sat - 1)}</strong></div><div><span class="soft">${T('Dhaiya', 'ઢૈયા')}</span><strong>${R(sat - 3)}, ${R(sat - 7)}</strong></div><div><label class="fld" for="moon">${T('Your Moon rashi', 'તમારી ચંદ્ર રાશિ')}<select id="moon">${D.rashi.map((r, i) => `<option value="${i}" ${i === my ? 'selected' : ''}>${t(r)} (${S.lang === 'gu' ? r[3] : LET[i]})</option>`).join('')}</select></label><strong style="font-size:22px;margin-top:8px">${st}</strong></div></div></div></section>
+    <section class="band"><div class="wrap"><div class="head"><h2>${T('Rashi of each planet through the year', 'આખા વર્ષમાં ગ્રહોની રાશિ')}</h2>${yearNav('py')}</div><div class="gr" tabindex="0" role="region" aria-label="${T('Year chart, scroll sideways', 'વર્ષનો ચાર્ટ')}"><div class="lanes"><div class="lane"><span></span><div class="axis">${D.gmonths.map(m => `<span>${S.lang === 'gu' ? m[1] : m[0].slice(0, 3)}</span>`).join('')}</div></div>${lanes}</div></div></div></section>
+    <section class="band tint"><div class="wrap"><h2 style="margin-bottom:16px">${T(`Planet changes, ${S.py}`, `ગ્રહોના ફેરફાર, ${N(S.py)}`)}</h2><div class="months halves">${[ev.slice(0, half), ev.slice(half)].map(l => `<ul>${l.map(e => { const nt = EN[e.k](e); return `<li class="row"><b>${EK[e.k](e)}</b><span class="t">${dm(P.dnOf(e.t, S.loc.tz))}${e.k === 'sign' ? `, ${tm(e.t)}` : ''}</span>${nt ? `<small>${t(nt)}</small>` : ''}</li>`; }).join('')}</ul>`).join('')}</div></div></section>`;
+  }
+
+  /* ---------- Family ---------- */
+  const KIND = { birthday: ['Birthday', 'જન્મદિવસ'], anniv: ['Wedding anniversary', 'લગ્નતિથિ'], shradh: ['Punyatithi (yearly Shradh)', 'પુણ્યતિથિ (વાર્ષિક શ્રાદ્ધ)'] };
+  const toMs = f => { const [y, m, d] = f.date.split('-').map(Number), dn = P.toDn(y, m, d); if (f.time) { const [h, i] = f.time.split(':').map(Number); return P.wall(dn, h, i, S.loc.tz); } return p.sun(dn).sr; };
+  const valid = f => { const m = /^(\d{4})-\d\d-\d\d$/.exec(f.date || ''); return !!m && +m[1] >= 1900 && +m[1] <= 2099; };
+  function next(f) { const M = p.moment(toMs(f)), td = today(); for (let y = P.fromDn(td).y; y < P.fromDn(td).y + 3; y++) for (const dn of p.repeat(y, M.m, M.ti, f.kind)) if (dn >= td) return { M, dn }; return { M, dn: null }; }
+  const DEF = { name: '', kind: 'birthday', date: '1990-01-14', time: '' };
+  function result() {
+    const f = { ...DEF, ...S.draft }; if (!valid(f)) return `<p>${T('Enter a date between 1900 and 2099.', '1900 થી 2099 વચ્ચેની તારીખ લખો.')}</p>`;
+    const { M, dn } = next(f), T1 = toMs(f), y = P.fromDn(today()).y, sh = F.shradh(p, S.sy).find(x => x.ti === (M.ti < 14 ? M.ti + 15 : M.ti));
+    return `<p>${T('That day was', 'તે દિવસે હતી')}</p><strong>${(M.adhik ? T('Adhik ', 'અધિક ') : '') + t(D.months[M.m])} ${tithi(M.ti)}</strong><ul style="margin-top:12px"><li class="row"><b>${T('Nakshatra', 'નક્ષત્ર')}</b><span class="t">${t(D.nak[M.nak])}, ${T('part', 'ચરણ')} ${N(M.pada)}</span></li><li class="row"><b>${T('Moon rashi', 'ચંદ્ર રાશિ')}</b><span class="t">${t(D.rashi[M.rashi])}</span></li>${f.kind === 'birthday' ? `<li class="row"><b>${T('Name letter', 'નામનો અક્ષર')}</b><span class="t">${D.aksh[M.nak][M.pada - 1]} (${D.akshEn[M.nak][M.pada - 1]})</span></li>` : ''}<li class="row"><b>${f.kind === 'shradh' ? T('Next yearly Shradh', 'હવે પછીનું વાર્ષિક શ્રાદ્ધ') : T('Comes next on', 'હવે પછી ક્યારે')}</b><span class="t">${dn ? `${dm(dn)} ${N(P.fromDn(dn).y)}` : ''}</span>${dn ? `<small>${t(D.days[P.fromDn(dn).w])}, ${away(dn)}</small>` : ''}</li>${f.kind === 'shradh' && sh ? `<li class="row"><b>${T('In Shradh Paksh', 'શ્રાદ્ધ પક્ષમાં')}</b><span class="t">${dm(sh.dn)} ${N(S.sy)}</span></li>` : ''}</ul>${f.time ? '' : `<p style="margin-top:10px">${T('No time given, so this uses sunrise. Add the time to be exact.', 'સમય ન હોવાથી સૂર્યોદયની તિથિ લીધી છે. ચોક્કસ તિથિ માટે સમય લખો.')}</p>`}`;
+  }
+  function vFam() {
+    const sh = F.shradh(p, S.sy), f = { ...DEF, ...S.draft }, ppl = S.fam.filter(valid).map(x => ({ x, ...next(x) })).sort((a, b) => (a.dn || 9e9) - (b.dn || 9e9));
+    return `<section class="band"><div class="wrap"><h1 style="font-size:clamp(32px,5vw,50px)">${T('Family dates by tithi', 'પરિવારની તિથિઓ')}</h1><p class="soft" style="margin:8px 0 22px;max-width:62ch">${T('Enter any date. See its tithi, nakshatra and rashi, and when it comes back.', 'કોઈ પણ તારીખ લખો. તેની તિથિ, નક્ષત્ર, રાશિ અને ફરી ક્યારે આવશે તે જુઓ.')}</p><div class="two"><form id="ff" autocomplete="off">
+      <label class="fld" for="f-kind">${T('Occasion', 'પ્રસંગ')}<select id="f-kind">${Object.entries(KIND).map(([k, v]) => `<option value="${k}" ${k === f.kind ? 'selected' : ''}>${t(v)}</option>`).join('')}</select></label>
+      <div class="f2"><label class="fld" for="f-date">${T('Date', 'તારીખ')}<input id="f-date" type="date" min="1900-01-01" max="2099-12-31" value="${esc(f.date)}"></label><label class="fld" for="f-time">${T('Time, if known', 'સમય, ખબર હોય તો')}<input id="f-time" type="time" value="${esc(f.time)}"></label></div>
+      <label class="fld" for="f-name">${T('Name', 'નામ')}<input id="f-name" maxlength="60" value="${esc(f.name)}" placeholder="${T('Such as Dada or Asha', 'જેમ કે દાદા અથવા આશા')}"></label><button class="btn main" style="min-height:50px">${T('Save to family list', 'પરિવારની યાદીમાં સાચવો')}</button></form><div class="res" id="res" aria-live="polite">${result()}</div></div></div></section>
+      <section class="band tint"><div class="wrap"><h2 style="margin-bottom:14px">${T('Your family list', 'તમારા પરિવારની યાદી')}</h2>${ppl.length ? ppl.map(({ x, M, dn }) => `<div class="person"><div><h3>${esc(x.name)}</h3><p>${t(KIND[x.kind] || KIND.birthday)}, ${mon(M)} ${tithi(M.ti)}</p><p class="soft">${dn ? long(dn) : ''}</p></div><div style="text-align:end"><p class="left">${dn ? away(dn) : ''}</p><button class="x" data-a="del" data-v="${esc(x.id)}" aria-label="${T('Remove', 'કાઢો')} ${esc(x.name)}">${T('Remove', 'કાઢો')}</button></div></div>`).join('') : `<p class="empty">${T('No dates saved yet. Fill in the form above and save. Birthdays, anniversaries and punyatithi will count down here.', 'હજી કોઈ તારીખ નથી. ઉપરનું ફૉર્મ ભરી સાચવો. જન્મદિવસ, લગ્નતિથિ અને પુણ્યતિથિ અહીં દેખાશે.')}</p>`}<p class="soft" id="where" style="margin-top:14px">${where()}</p>${acct()}</div></section>
+      <section class="band"><div class="wrap"><div class="head"><div><h2>${T(`Shradh Paksh ${S.sy}`, `શ્રાદ્ધ પક્ષ ${N(S.sy)}`)}</h2><p class="soft">${sh.length ? `${long(sh[0].dn)} ${T('to', 'થી')} ${long(sh[sh.length - 1].dn)}` : ''}</p></div>${yearNav('sy')}</div>
+      <p style="max-width:66ch;margin-bottom:18px">${T('Do Shradh on the tithi when the person passed away. Kutup and Rohin are the best windows, then Aparahn.', 'જે તિથિએ અવસાન થયું હોય તે તિથિએ શ્રાદ્ધ કરવું. કુતુપ અને રોહિણ ઉત્તમ સમય, પછી અપરાહ્ન.')}</p><div class="months halves">${[sh.slice(0, 8), sh.slice(8)].map(l => `<div>${l.map(x => { const d = P.fromDn(x.dn), nt = x.ti !== 18 && D.shradhNote[x.ti]; return `<button class="ev ${x.ti === 29 ? 'big' : ''}" data-a="open" data-v="${x.dn}"><span class="d"><b>${N(d.d)}</b><small>${t(D.dshort[d.w])}</small></span><span><h3>${t(tn(x.ti))} ${T('Shradh', 'શ્રાદ્ધ')}</h3>${nt ? `<p>${t(nt)}</p>` : ''}<p class="w">${T('Kutup and Rohin', 'કુતુપ અને રોહિણ')} ${span(x.kutup[0], x.rohin[1])}</p><p>${T('Aparahn', 'અપરાહ્ન')} ${span(...x.aparahn)}</p></span></button>`; }).join('')}</div>`).join('')}</div></div></section>`;
+  }
+  const acct = () => !Backend.accounts ? '' : Backend.user ? `<button class="btn" data-a="account" style="margin-top:10px">${T('Your account', 'તમારું એકાઉન્ટ')}</button>` : `<button class="btn main" data-a="account" style="margin-top:10px">${T('Sign in to keep this list safe', 'યાદી સાચવવા સાઇન ઇન કરો')}</button>`;
+  const where = () => store ? T('Saved to your account. Only you can see this list.', 'તમારા એકાઉન્ટમાં સચવાય છે. ફક્ત તમે જોઈ શકો.') : T('Saved on this device only.', 'ફક્ત આ ફોન કે કમ્પ્યૂટર પર સચવાય છે.');
+
+  /* ---------- saving family dates ---------- */
+  let store = null;
+  function attach(col) {
+    let first = true;
+    col.onSnapshot(s => {
+      const rows = s.docs.map(d => ({ ...d.data(), id: d.id })).filter(x => x && valid(x) && typeof x.name === 'string');
+      if (s.metadata?.fromCache && !rows.length) return; store = col;
+      if (first) { first = false; for (const x of S.fam) if (x.pending && !rows.some(r => r.id === x.id)) { const { pending, id: k, ...v } = x; col.doc(k).set(v).catch(() => { }); rows.push({ id: k, ...v }); } }
+      S.fam = rows; keep('fam', rows); if (S.tab === 'family' && !document.activeElement?.closest?.('#ff')) draw(true);
+    }, () => { });
+  }
+  (async () => { try { if (!window.claude?.use) return; const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]); if (!db || !user) return; const id = await user.id(); if (id) attach(db.collection('data/users/' + id)); } catch { } })();
+  Backend.ready.then(() => { if (Backend.user) attach(Backend.family()); if (Backend.kind !== 'off') { fab(); if (['ask', 'family', 'science'].includes(S.tab) && !document.activeElement?.closest?.('form')) draw(true); } });
+  function saveP(f) { const x = { id: 'p' + now().toString(36) + Math.random().toString(36).slice(2, 6), name: f.name.trim(), kind: f.kind, date: f.date, time: f.time }; S.fam = [...S.fam, store ? x : { ...x, pending: true }]; keep('fam', S.fam); if (store) { const { id, ...v } = x; store.doc(id).set(v).catch(() => toast(T('Could not save to your account. It is kept on this device.', 'એકાઉન્ટમાં સચવાયું નહીં. આ ફોનમાં રાખ્યું છે.'))); } }
+
+  /* ---------- calendar file ---------- */
+  let dl = null; if (window.claude?.use) claude.use('downloads').then(x => { dl = x; const b = document.getElementById('icsBox'); if (b) b.hidden = !x; }).catch(() => { });
+  function ics() {
+    const z = s => s.replace(/<[^>]+>/g, '').replace(/([,;\\])/g, '\\$1'), dd = dn => new Date(dn * DAY).toISOString().slice(0, 10).replace(/-/g, '');
+    const l = F.list(p, S.fy).filter(x => ['big', 'fest', 'agiyaras', 'punam', 'amas'].includes(x.c));
+    return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Gujarati Panchang//EN', ...l.flatMap(x => ['BEGIN:VEVENT', `UID:${x.id}-${x.dn}@gujarati-panchang`, `DTSTAMP:${dd(today())}T000000Z`, `DTSTART;VALUE=DATE:${dd(x.dn)}`, `DTEND;VALUE=DATE:${dd(x.dn + 1)}`, `SUMMARY:${z(t(x.n))}`, `DESCRIPTION:${z(t(x.d))}`, 'TRANSP:TRANSPARENT', 'END:VEVENT']), 'END:VCALENDAR'].join('\r\n');
+  }
+  async function saveIcs() {
+    const filename = `gujarati-festivals-${S.fy}.ics`, data = ics();
+    if (window.claude?.use) { if (!dl) return toast(T('Saving files is not available here.', 'અહીં ફાઇલ સાચવી શકાતી નથી.')); try { await dl.save({ filename, data }); } catch { toast(T('The file was not saved.', 'ફાઇલ સચવાઈ નથી.')); } return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'text/calendar' })); a.download = filename; a.click();
+  }
+  /* ---------- motion ---------- */
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const move = (el, k, ms, o) => { if (el && el.animate && !calm.matches) return el.animate(k, { duration: ms, easing: 'cubic-bezier(.2,.8,.2,1)', ...o }); };
+  const slide = (el, dir) => move(el, [{ opacity: 0, transform: `translateX(${dir * 36}px)` }, { opacity: 1, transform: 'none' }], 320);
+  const sway = () => document.querySelectorAll('.toran').forEach(e => move(e, [0, 7, -5, 3, -1.5, 0].map(x => ({ transform: `skewX(${x}deg)` })), 1500, { easing: 'ease-out' }));
+  // one opening: slots land in order and the hand sweeps from sunrise to its place
+  function sweep() {
+    const d = S.dn === today() ? liveDay() : p.day(S.dn), h = $('.dial .hand'); if (!h) return; sway();
+    document.querySelectorAll('.dial .slot').forEach((e, i) => move(e, [{ opacity: 0, transform: 'scale(.72)' }, { opacity: 1, transform: 'scale(1)' }], 420, { delay: i * 34, fill: 'backwards', easing: 'cubic-bezier(.2,1.3,.4,1)' }));
+    move(h, [{ transform: `rotate(${(angle(d, d.sr) * 180 / Math.PI).toFixed(1)}deg)` }, { transform: h.style.transform }], 1100, { easing: 'cubic-bezier(.4,0,.1,1)' });
+  }
+  function petals() {
+    const h = $('.hero'); if (!h || calm.matches || !h.animate) return; h.querySelector('.fall')?.remove(); const b = document.createElement('div'); b.className = 'fall'; b.setAttribute('aria-hidden', 'true'); h.append(b); const H = h.clientHeight, C = ['#ff8a00', '#ffb51f', '#ffcf4d', '#ff9db4'];
+    for (let i = 0; i < 34; i++) { const e = document.createElement('i'), x = (i * 61.8 + 7) % 100, k = i % 5; e.style.cssText = `left:${x}%;background:${C[i % 4]};width:${10 + k * 2}px;height:${14 + k * 2}px`; b.append(e); e.animate([{ transform: 'translateY(0) rotate(0)', opacity: 1 }, { transform: `translate(${(k - 2) * 30}px,${H * .5}px) rotate(${200 + k * 60}deg)`, opacity: 1, offset: .6 }, { transform: `translate(${(2 - k) * 22}px,${H + 40}px) rotate(${420 + k * 80}deg)`, opacity: .2 }], { duration: 2600 + k * 420, delay: i * 55, fill: 'both', easing: 'ease-in' }); }
+    setTimeout(() => b.remove(), 6800);
+  }
+  const feast = () => { if (evOn(S.dn).some(x => x.c === 'big')) petals(); };
+  function countUp() { const e = $('.count'); if (!e || calm.matches) return; const end = e.textContent, n = +end.replace(/[૦-૯]/g, c => '૦૧૨૩૪૫૬૭૮૯'.indexOf(c)), t0 = performance.now(); if (!(n > 1)) return; const f = q => { if (!e.isConnected) return; const k = Math.min(1, (q - t0) / 800); e.textContent = k === 1 ? end : N(Math.round(n * (1 - (1 - k) ** 3))); if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); }
+  function turn(dir) { slide($('.hero .txt'), dir); slide($('.hero .say'), dir); sway(); move($('.slots16'), [{ transform: `rotate(${dir * 24}deg)`, opacity: .3 }, { transform: 'none', opacity: 1 }], 620); feast(); }
+
+  /* ---------- live dial: moves in place, no redraw ---------- */
+  const heroDay = () => S.dn === today() ? liveDay() : p.day(S.dn);
+  function paint(drag) {
+    const v = $('.dial'); if (!v) return; const isT = S.dn === today(), d = heroDay(), on = isT || S.at != null, n = S.at ?? (isT ? now() : d.sr);
+    v.classList.toggle('drag', !!drag); v.querySelector('.hand').style.transform = `rotate(${(angle(d, n) * 180 / Math.PI).toFixed(2)}deg)`; v.querySelector('.bead').setAttribute('fill', n < d.ss ? '#fff2b3' : '#e7dcff');
+    v.querySelector('.mid').innerHTML = mid(d, n, on); v.querySelectorAll('.mk').forEach(e => e.style.opacity = +(Math.abs(e.dataset.x - n) > 55 * MIN)); tint(); v.querySelectorAll('.slot').forEach((e, k) => e.classList.toggle('on', on && n >= d.chog[k].s && n < d.chog[k].e));
+    $('#ver').innerHTML = verdict(d, isT); const r = $('#scr'); r.value = Math.round((n - d.sr) / MIN); r.setAttribute('aria-valuetext', tm(n, d.dn).replace(/<[^>]+>/g, '')); $('#scrt').innerHTML = tm(n, d.dn); $('#atnow').hidden = S.at == null;
+  }
+  const tint = () => { const g = $('#ver .verdict'), b = $('#hero .scrub'); if (b) { b.classList.toggle('good', !!g?.classList.contains('good') && (S.at != null || S.dn === today())); b.classList.toggle('bad', !!g && !g.classList.contains('good')); } };
+  const seek = (x, drag) => { const d = heroDay(); S.at = Math.max(d.sr, Math.min(d.nsr - MIN, x)); paint(drag); };
+  let grab = null, quiet = 0;
+  document.addEventListener('pointerdown', e => { const v = e.target.closest?.('.dial'); if (v && (e.target.classList.contains('grab') || e.pointerType === 'mouse')) grab = { x: e.clientX, y: e.clientY, on: false }; });
+  document.addEventListener('pointermove', e => {
+    if (!grab) return; if (!grab.on && Math.hypot(e.clientX - grab.x, e.clientY - grab.y) < 6) return; grab.on = true; e.preventDefault();
+    const b = $('.dial').getBoundingClientRect(), d = heroDay(); let a = Math.atan2(e.clientX - b.left - b.width / 2, -(e.clientY - b.top - b.height / 2)), x = d.noon + a / 2 / Math.PI * DAY; if (x < d.sr) x += DAY;
+    if (S.at != null && Math.abs(x - S.at) > DAY * .75) return; seek(Math.round(x / MIN) * MIN, true);   // stop at sunrise, do not jump across it
+  });
+  const drop = () => { if (grab?.on) { quiet = Date.now(); $('.dial')?.classList.remove('drag'); } grab = null; };
+  addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
+  let tch = null;
+  document.addEventListener('touchstart', e => { const q = e.target; tch = e.touches.length === 1 && !q.closest('input,.grab,.seg,.gr,dialog') && q.closest(S.tab === 'today' ? '#hero' : S.tab === 'month' ? '.grid' : '#none') ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
+  document.addEventListener('touchend', e => { if (!tch) return; const c = e.changedTouches[0], x = c.clientX - tch[0], y = c.clientY - tch[1]; tch = null; if (Math.abs(x) > 56 && Math.abs(x) > Math.abs(y) * 2) { quiet = Date.now(); step(x < 0 ? 1 : -1); } }, { passive: true });
+  const step = dir => S.tab === 'today' ? act('day', dir, document.body) : act('mon', String(dir), document.body);
+
+  let tt; function toast(m) { document.querySelector('.toast')?.remove(); const e = document.createElement('div'); e.className = 'toast'; e.setAttribute('role', 'status'); e.textContent = m; (dlg.open ? dlg : document.body).append(e); clearTimeout(tt); tt = setTimeout(() => e.remove(), 3200); }
+
+  /* ---------- city and slot dialogs ---------- */
+  const dlg = $('#dlg');
+  const cityRows = q => D.cities.filter(c => !q || (c[0] + ' ' + c[1]).toLowerCase().includes(q)).map(c => `<button data-a="city" data-v="${c[0]}" aria-pressed="${c[0] === S.loc.n[0]}">${S.lang === 'gu' ? c[1] : c[0]}</button>`).join('') || `<p class="soft">${T('Not in the list. Enter it below.', 'યાદીમાં નથી. નીચે લખો.')}</p>`;
+  function openCity() {
+    dlg.innerHTML = `<div class="head"><h2 id="dlgt">${T('Your city', 'તમારું શહેર')}</h2><button class="btn" data-a="close">${T('Close', 'બંધ')}</button></div><p class="soft" style="margin-bottom:12px">${T('Sunrise decides every tithi and choghadiya, so the city matters.', 'સૂર્યોદય પરથી તિથિ અને ચોઘડિયાં નક્કી થાય, એટલે શહેર સાચું રાખો.')}</p><input class="find" id="cq" type="search" placeholder="${T('Search a city', 'શહેર શોધો')}" aria-label="${T('Search a city', 'શહેર શોધો')}"><div class="cities" id="cl">${cityRows('')}</div>
+      <details><summary style="min-height:44px;font-weight:600;cursor:pointer">${T('City not here? Add your own', 'શહેર નથી? જાતે ઉમેરો')}</summary><form id="own" style="margin-top:10px"><label class="fld" for="o-n">${T('Name', 'નામ')}<input id="o-n" required maxlength="40"></label><div class="f2"><label class="fld" for="o-a">${T('Latitude (north is +)', 'અક્ષાંશ')}<input id="o-a" type="number" step="any" min="-65" max="65" required></label><label class="fld" for="o-o">${T('Longitude (east is +)', 'રેખાંશ')}<input id="o-o" type="number" step="any" min="-180" max="180" required></label></div><label class="fld" for="o-z">${T('Time zone', 'ટાઇમ ઝોન')}<select id="o-z">${(Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : [...new Set(D.cities.map(c => c[4]))]).concat('Asia/Kolkata').filter((x, i, a) => a.indexOf(x) === i).map(z => `<option ${z === S.loc.tz ? 'selected' : ''}>${z}</option>`).join('')}</select></label><button class="btn main">${T('Use this place', 'આ સ્થળ વાપરો')}</button></form></details>
+      <div class="head" style="margin:16px 0 0"><b>${T('Clock', 'ઘડિયાળ')}</b>${seg([[0, T('12 hour', '12 કલાક')], [1, T('24 hour', '24 કલાક')]], +S.h24, 'h24')}</div>`; dlg.showModal();
+  }
+  function setLoc(l) { S.loc = l; keep('loc', l); p = P.place(l); reset(); dlg.close(); draw(); }
+  function openSlot(k) { const d = S.dn === today() ? liveDay() : p.day(S.dn), c = d.chog[k], x = D.chog[c.i]; dlg.innerHTML = `<div class="head"><h2 id="dlgt">${t(x)}</h2><button class="btn" data-a="close">${T('Close', 'બંધ')}</button></div><p style="font-size:21px;font-weight:700">${span(c.s, c.e, d.dn)}</p><p style="margin-top:8px">${x[T(3, 4)]}</p>${c.vela ? `<p style="margin-top:8px"><span class="tag" style="margin:0 6px 0 0">${t(D.times[c.vela])}</span> ${D.times[c.vela][T(2, 3)]}</p>` : ''}${c.s < d.rahu[1] - MIN && c.e > d.rahu[0] + MIN ? `<p style="margin-top:8px"><span class="tag" style="margin:0 6px 0 0">${t(D.times.rahu)}</span> ${span(...d.rahu)}</p>` : ''}`; dlg.showModal(); }
+
+  /* ---------- ask the panchang ---------- */
+  const SEND = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12.500 6l6 6-6 6"/></svg>', CHAT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.500h16v11H11l-4.500 3.500v-3.500H4z"/><path d="M8.500 11h.01M12 11h.01M15.500 11h.01"/></svg>';
+  const talk = []; let busy = null;
+  const fmt = x => { let out = '', ul = false; for (const l of esc(x).split(/\n+/)) { const m = /^\s*(?:[-*•]|\d+[.)])\s+(.*)/.exec(l), b = (m ? m[1] : l.replace(/^#+\s*/, '')).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); if (!b.trim()) continue; if (m && !ul) out += '<ul>'; if (!m && ul) out += '</ul>'; ul = !!m; out += m ? `<li>${b}</li>` : `<p>${b}</p>`; } return out + (ul ? '</ul>' : ''); };
+  const DID = { get_day: ['Day panchang', 'દિવસનું પંચાંગ'], find_muhurat: ['Muhurat dates', 'મુહૂર્તની તારીખો'], find_festival: ['Festival dates', 'તહેવારની તારીખો'], get_shradh: ['Shradh dates', 'શ્રાદ્ધની તારીખો'], get_planets: ['Planet places', 'ગ્રહોનું સ્થાન'], get_eclipses: ['Eclipses', 'ગ્રહણ'], get_sources: ['Sources', 'સ્રોત'] };
+  const WHY = { sign_in: ['Please sign in again.', 'ફરી સાઇન ઇન કરો.'], limit: ['You have used all your questions for this month.', 'આ મહિનાના બધા પ્રશ્નો વપરાઈ ગયા.'], ai_busy: ['Too many people are asking right now. Try again in a few minutes.', 'અત્યારે ઘણા લોકો પૂછે છે. થોડી વારે ફરી પૂછો.'], ai_off: ['The helper is switched off right now.', 'સહાયક અત્યારે બંધ છે.'], not_granted: ['Allow this page to use Claude, then ask again.', 'આ પેજને Claude વાપરવા દો, પછી ફરી પૂછો.'], offline: ['No connection. Check your internet and ask again.', 'ઇન્ટરનેટ નથી. તપાસીને ફરી પૂછો.'], refused: ['The helper cannot answer that one. Try asking about a date, festival or muhurat.', 'આનો જવાબ આપી શકાતો નથી. તારીખ, તહેવાર કે મુહૂર્ત વિશે પૂછો.'] };
+  const bubble = m => m.role === 'user' ? `<div class="me"><p>${esc(m.content)}</p></div>` : `<div class="ai">${m.tools?.length ? `<p class="did">${T('Checked in the panchang:', 'પંચાંગમાં તપાસ્યું:')} ${[...new Set(m.tools)].map(k => t(DID[k] || [k, k])).join(', ')}</p>` : ''}${m.content ? fmt(m.content) : m.err ? '' : `<p class="wait">${T('Looking it up', 'જોઈ રહ્યા છીએ')}</p>`}${m.err ? `<p class="err">${t(WHY[m.err] || ['That did not work. Please ask again.', 'કામ ન થયું. ફરી પૂછો.'])}</p>` : ''}</div>`;
+  function vAsk() {
+    const y = P.fromDn(today()).y, tips = [[`Good wedding dates in ${y + 1}?`, `${N(y + 1)}માં લગ્નનાં સારાં મુહૂર્ત?`], ['Is today good to buy a car?', 'આજે ગાડી ખરીદવી સારી?'], ['When is the next Agiyaras?', 'હવે પછીની અગિયારસ ક્યારે?'], ['How do you work out the tithi?', 'તિથિ કેવી રીતે ગણાય છે?']];
+    const need = Backend.kind === 'server' && Backend.ai && !Backend.user;
+    return `<section class="band ask"><div class="wrap"><div class="head"><h2>${T('Ask the panchang', 'પંચાંગને પૂછો')}</h2>${talk.length ? `<button class="btn" data-a="fresh">${T('Start again', 'નવી વાત')}</button>` : ''}</div>
+      <p class="soft lead">${T('Ask in Gujarati or English. Every date comes from this app’s own calculation. The words are written by AI, so check big decisions with your pandit.', 'ગુજરાતી કે અંગ્રેજીમાં પૂછો. દરેક તારીખ આ ઍપની પોતાની ગણતરીમાંથી આવે છે. શબ્દો AI લખે છે, એટલે મોટા નિર્ણય ગોર મહારાજને પૂછીને લેવા.')}</p>
+      ${!Backend.ai ? `<p class="empty">${T('The helper is not connected here. Everything else in the app works without it.', 'સહાયક અહીં જોડાયેલ નથી. બાકીની ઍપ તેના વગર ચાલે છે.')}</p>` : need ? `<p class="empty">${T('Sign in to ask. You get free questions every month.', 'પૂછવા માટે સાઇન ઇન કરો. દર મહિને મફત પ્રશ્નો મળે છે.')}</p><button class="btn main" data-a="account">${T('Sign in', 'સાઇન ઇન')}</button>` : `
+      <div class="thread" id="thread" aria-live="polite" aria-busy="${!!busy}">${talk.map(bubble).join('')}</div>
+      ${talk.length ? '' : `<div class="tips">${tips.map(x => `<button data-a="tip" data-v="${esc(t(x))}">${t(x)}</button>`).join('')}</div>`}
+      <form id="askf"><label class="vh" for="ask-q">${T('Your question', 'તમારો પ્રશ્ન')}</label><input id="ask-q" maxlength="800" autocomplete="off" enterkeyhint="send" placeholder="${T('Type your question', 'તમારો પ્રશ્ન લખો')}"><button class="go" aria-label="${busy ? T('Stop', 'રોકો') : T('Ask', 'પૂછો')}">${busy ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>' : SEND}</button></form>
+      <p class="soft" id="left">${leftLine()}</p>`}</div></section>`;
+  }
+  const leftLine = () => Backend.left == null ? '' : T(`${Backend.left} questions left this month`, `આ મહિને ${N(Backend.left)} પ્રશ્નો બાકી`);
+  async function ask(q) {
+    if (busy) return busy.abort(); q = q.trim(); if (!q) return; const c = busy = new AbortController(), history = talk.filter(m => m.content && !m.err).slice(-12).map(({ role, content }) => ({ role, content })), m = { role: 'assistant', content: '', tools: [] };
+    while (history.length && history[0].role !== 'user') history.shift(); for (let i = history.length - 1; i > 0; i--) if (history[i].role === history[i - 1].role) history.splice(i - 1, 1); if (history.length && history[history.length - 1].role === 'user') history.pop();
+    talk.push({ role: 'user', content: q }, m); draw(true); $('.ask .me:nth-last-child(2)')?.scrollIntoView({ block: 'start', behavior: calm.matches ? 'auto' : 'smooth' });
+    const show = () => { const e = $('#thread')?.lastElementChild; if (e && talk[talk.length - 1] === m) e.outerHTML = bubble(m); };
+    try { m.content = await Backend.ask({ question: q, history, place: S.loc, lang: S.lang, signal: c.signal, onText: x => { m.content = x; show(); }, onTool: k => { m.tools.push(k); show(); } }) || m.content; if (!m.content) m.err = 'error'; }
+    catch (e) { if (e.name !== 'AbortError') m.err = e.code || 'error'; else if (!m.content) talk.splice(-2); }
+    if (busy === c) busy = null; if (S.tab === 'ask') { const v = $('#ask-q')?.value || ''; draw(true); if ($('#ask-q')) { $('#ask-q').value = v; $('#ask-q').focus({ preventScroll: true }); } }
+  }
+  function fab() { let e = $('#fab'); const bar = $('#askbar'); if (bar) bar.hidden = !Backend.ai; if (!Backend.ai || S.tab === 'ask' || S.tab === 'today') return e?.remove(); if (!e) { e = document.createElement('a'); e.id = 'fab'; e.href = '#ask'; document.body.append(e); } e.innerHTML = `${CHAT}<span>${T('Ask', 'પૂછો')}</span>`; e.setAttribute('aria-label', T('Ask the panchang', 'પંચાંગને પૂછો')); }
+
+  /* ---------- account ---------- */
+  function openAccount(mail) {
+    const u = Backend.user, h = u ? T('Your account', 'તમારું એકાઉન્ટ') : mail ? T('Enter the code', 'કોડ લખો') : T('Sign in', 'સાઇન ઇન');
+    dlg.innerHTML = `<div class="head"><h2 id="dlgt">${h}</h2><button class="btn" data-a="close">${T('Close', 'બંધ')}</button></div>${u ? `<p>${esc(u.email)}</p><p class="soft" style="margin:4px 0 16px">${leftLine()}</p><button class="btn main" data-a="out">${T('Sign out', 'સાઇન આઉટ')}</button>
+      <details style="margin-top:18px"><summary style="min-height:44px;font-weight:600;cursor:pointer">${T('Delete account', 'એકાઉન્ટ કાઢી નાખો')}</summary><p style="margin-bottom:10px">${T('This removes your family list and your questions from our database. It cannot be undone.', 'તમારી પરિવારની યાદી અને પ્રશ્નો અમારા ડેટાબેઝમાંથી નીકળી જશે. પાછું લાવી શકાશે નહીં.')}</p><button class="btn" data-a="erase">${T('Delete everything', 'બધું કાઢી નાખો')}</button></details>`
+      : mail ? `<form id="codef" data-mail="${esc(mail)}"><p class="soft" style="margin-bottom:12px">${T(`We sent a code to ${esc(mail)}.`, `${esc(mail)} પર કોડ મોકલ્યો છે.`)}</p><label class="fld" for="s-code">${T('Code', 'કોડ')}<input id="s-code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required></label><button class="btn main" style="min-height:50px">${T('Sign in', 'સાઇન ઇન')}</button></form>`
+      : `<form id="mailf"><p class="soft" style="margin-bottom:12px">${T('No password. We email you a code.', 'પાસવર્ડની જરૂર નથી. ઇમેઇલ પર કોડ આવશે.')}</p><label class="fld" for="s-mail">${T('Email', 'ઇમેઇલ')}<input id="s-mail" type="email" autocomplete="email" required maxlength="200"></label><button class="btn main" style="min-height:50px">${T('Send me a code', 'કોડ મોકલો')}</button></form>`}`;
+    if (!dlg.open) dlg.showModal();
+  }
+  const authErr = e => toast(e.code === 'slow_down' ? T('Please wait a minute and try again.', 'એક મિનિટ પછી ફરી કરો.') : e.code === 'refused' ? T('That code or email did not work. Check it and try again.', 'કોડ કે ઇમેઇલ બરાબર નથી. તપાસીને ફરી કરો.') : t(WHY.offline));
+  const leave = () => { store = null; S.fam = []; keep('fam', []); talk.length = 0; busy?.abort(); dlg.close(); draw(true); };
+
+  /* ---------- sources ---------- */
+  function vScience() {
+    const Q = SOURCES, card = x => `<li><h3><a href="${x.url}" target="_blank" rel="noopener">${t(x.n)}</a></h3><p class="soft">${esc(x.by)}</p><p>${t(x.d)}</p><p class="soft">${esc(x.licence)}</p></li>`;
+    return `<section class="band"><div class="wrap"><h2>${T('Sources and science', 'સ્રોત અને ગણતરી')}</h2><p class="lead soft">${T('The app does not copy dates from another panchang. It works them out from the Sun and Moon for your city, on your own phone.', 'ઍપ બીજા પંચાંગની તારીખો ઉતારતી નથી. તમારા શહેર માટે સૂર્ય અને ચંદ્ર પરથી તમારા ફોનમાં જ ગણે છે.')}</p>
+      <div class="how">${Q.how.map(x => `<details><summary>${t(x.n)}</summary><p>${t(x.d)}</p>${[['calc', T('Worked out with', 'ગણતરી')], ['text', T('Book to check it against', 'ચકાસવા માટેનો ગ્રંથ')]].map(([r, l]) => { const L = x.src.map(k => Q.list.find(s => s.id === k)).filter(s => s.role === r); return L.length ? `<p class="soft">${l}: ${L.map(s => t(s.n)).join(', ')}</p>` : ''; }).join('')}</details>`).join('')}</div></div></section>
+      <section class="band tint"><div class="wrap"><h2>${T('What the numbers use', 'ગણતરીનો આધાર')}</h2><ul class="src">${Q.list.filter(x => x.role === 'calc').map(card).join('')}</ul></div></section>
+      <section class="band"><div class="wrap"><h2>${T('Books for the rules', 'નિયમોના ગ્રંથ')}</h2><p class="lead soft">${T('These are the standard texts on festival and muhurat rules. The app’s rules have not been checked against them line by line yet.', 'તહેવાર અને મુહૂર્તના નિયમોના આ મુખ્ય ગ્રંથો છે. ઍપના નિયમો હજી તેમની સાથે લીટી પ્રમાણે ચકાસાયા નથી.')}</p><ul class="src">${Q.list.filter(x => x.role === 'text').map(card).join('')}</ul></div></section>
+      <section class="band tint"><div class="wrap"><h2>${T('Reviewed by a pandit', 'પંડિત દ્વારા ચકાસણી')}</h2><p class="lead">${Q.review.by ? `${esc(Q.review.by)}, ${esc(Q.review.on)}` : T('Not yet. Until then, confirm weddings, vastu, janoi and Shradh with your own pandit.', 'હજી બાકી છે. ત્યાં સુધી લગ્ન, વાસ્તુ, જનોઈ અને શ્રાદ્ધ માટે તમારા ગોર મહારાજને પૂછી લેવું.')}</p>
+      <h2 style="margin-top:32px">${T('Your data', 'તમારી માહિતી')}</h2><p class="lead">${T('Your city and settings stay on this device. Family dates stay here too, unless you are signed in. When you ask a question, the question and your city go to Claude, an AI made by Anthropic, to write the answer.', 'તમારું શહેર અને સેટિંગ આ ફોનમાં રહે છે. સાઇન ઇન ન હોય તો પરિવારની તારીખો પણ અહીં જ રહે છે. તમે પ્રશ્ન પૂછો ત્યારે પ્રશ્ન અને શહેર Anthropicના AI Claudeને જવાબ લખવા મોકલાય છે.')}</p></div></section>`;
+  }
+  const MORE = { ask: vAsk, science: vScience };
+
+  /* ---------- drawing the page ---------- */
+  const TABS = { today: ['Today', 'આજે', '<circle cx="12" cy="12" r="4.500"/><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/>', vToday], month: ['Month', 'મહિનો', '<rect x="3.500" y="5" width="17" height="15.500" rx="3"/><path d="M3.500 10h17M8 2.800v4M16 2.800v4"/>', vMonth], festivals: ['Festivals', 'તહેવાર', '<path d="M4 13h16c0 4.500-3.500 7-8 7s-8-2.500-8-7zM12 10.500c-2.500-2-2-5 0-8 2 3 2.500 6 0 8z"/>', vFest], muhurat: ['Muhurat', 'મુહૂર્ત', '<circle cx="12" cy="12" r="9"/><path d="M12 6.800V12l3.500 2.200"/>', vMuh], planets: ['Planets', 'ગ્રહો', '<circle cx="12" cy="12" r="5.500"/><path d="M7 14.500c-3.500 2.400-5 4.300-4.300 5.100 1 1.200 6-1.500 11.300-6S22.300 5.600 21.300 4.400C20.600 3.600 18.300 4.500 15.300 6.500"/>', vPlan], family: ['Family', 'પરિવાર', '<circle cx="8.500" cy="8" r="3.500"/><circle cx="17" cy="9.500" r="2.500"/><path d="M2.500 20c0-4 2.700-6 6-6s6 2 6 6M16 14.500c3 0 5.500 1.500 5.500 5"/>', vFam] };
+  function draw(stay) {
+    const h = location.hash.slice(1); S.tab = TABS[h] || MORE[h] ? h : 'today';
+    document.documentElement.lang = S.lang; $('#brand').textContent = T('Panchang', 'પંચાંગ'); $('#city span').textContent = t(S.loc.n); $('#city').setAttribute('aria-label', T('City: ', 'શહેર: ') + t(S.loc.n)); $('#lang').textContent = T('ગુજરાતી', 'English');
+    $('#tabs').innerHTML = Object.entries(TABS).map(([k, v]) => `<a href="#${k}" ${k === S.tab ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${v[2]}</svg>${t(v)}</a>`).join('');
+    const y = scrollY; $('#main').innerHTML = (MORE[S.tab] || TABS[S.tab][3])(); fab(); if (stay) scrollTo(0, y); tint();
+    $('#foot').innerHTML = `<p>${T(`All times are for ${esc(t(S.loc.n))} and use its own sunrise. Lahiri ayanamsha, Amant months, Kartak new year.`, `બધા સમય ${esc(t(S.loc.n))}ના સૂર્યોદય પ્રમાણે છે. લાહિરી અયનાંશ, અમાંત માસ, કારતકથી નવું વર્ષ.`)}</p><p>${T('Panchangs and sampradays can differ by a day. For weddings, vastu, janoi and Shradh, please confirm with your pandit.', 'પંચાંગ અને સંપ્રદાય પ્રમાણે એક દિવસનો ફેર હોઈ શકે. લગ્ન, વાસ્તુ, જનોઈ અને શ્રાદ્ધ માટે ગોર મહારાજને પૂછી લેવું.')} <a href="#science">${T('Sources and science', 'સ્રોત અને ગણતરી')}</a></p>`;
+  }
+  const go = (tab, stay) => { if (location.hash.slice(1) === tab) draw(stay); else location.hash = tab; };
+  function act(a, v, el) {
+    const again = () => { const k = `[data-a="${a}"][data-v="${v}"]${el.dataset.k ? `[data-k="${el.dataset.k}"]` : ''}`, sx = el.closest('.seg')?.scrollLeft; draw(true); const e = document.querySelector('#main ' + k); if (e) { e.focus({ preventScroll: true }); const s = e.closest('.seg'); if (s && sx) s.scrollLeft = sx; } };
+    switch (a) {
+      case 'day': S.dn += +v; S.at = null; again(); return turn(+v); case 'now': { const k = Math.sign(today() - S.dn) || 1; S.dn = today(); S.at = null; draw(true); return turn(k); }
+      case 'atnow': S.at = null; paint(); return $('#scr').focus({ preventScroll: true });
+      case 'gp': S.pb = v; return plPaint(); case 'play': return play(); case 'pnow': stop(); S.po = 0; return plPaint();
+      case 'view': S.view = v; return again(); case 'slot': return openSlot(+v);
+      case 'copy': return navigator.clipboard.writeText(plain(S.dn)).then(() => toast(T('Copied. Paste it in WhatsApp.', 'કૉપી થયું. વૉટ્સએપમાં પેસ્ટ કરો.')), () => toast(T('Copy did not work in this browser.', 'આ બ્રાઉઝરમાં કૉપી થયું નહીં.')));
+      case 'open': S.dn = +v; S.at = null; if (location.hash.slice(1) !== 'today') location.hash = 'today'; else draw(); return scrollTo(0, 0);
+      case 'sel': S.sel = +v; again(); return move($('.sheet'), [{ opacity: .4, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], 240);
+      case 'cal': S.cal = v; S.gm = S.sel; { const d = P.fromDn(S.sel); S.cy = d.y; S.cm = d.m; } return again();
+      case 'mon': if (v === '0') { S.sel = S.gm = today(); const d = P.fromDn(S.sel); S.cy = d.y; S.cm = d.m; } else if (S.cal === 'en') { const k = S.cy * 12 + S.cm - 1 + +v; S.cy = Math.floor(k / 12); S.cm = k % 12 + 1; } else { const { a, b } = monthDays(); S.gm = +v > 0 ? b + 1 : a - 2; } again(); return slide($('.grid'), +v || 1);
+      case 'ff': S.ff = v; S.fq = ''; return again(); case 'yr': S[el.dataset.k] = Math.max(1950, Math.min(2098, S[el.dataset.k] + +v)); return again();
+      case 'ics': return saveIcs(); case 'occ': S.occ = v; keep('occ', v); again(); countUp(); return $('.yearbar')?.classList.add('grow'); case 'best': S.best = v === '1'; return again();
+      case 'del': S.fam = S.fam.filter(x => x.id !== v); keep('fam', S.fam); if (store) store.doc(v).delete().catch(() => { }); return draw(true);
+      case 'city': return setLoc(cityLoc(D.cities.find(c => c[0] === v))); case 'close': return dlg.close();
+      case 'tip': return ask(v); case 'fresh': talk.length = 0; Backend.newChat(); busy?.abort(); return draw(true);
+      case 'account': return openAccount(); case 'out': Backend.signOut(); return leave(); case 'erase': el.disabled = true; return Backend.erase().then(() => { leave(); toast(T('Your account is deleted.', 'તમારું એકાઉન્ટ કાઢી નાખ્યું.')); }, () => { el.disabled = false; toast(T('Not deleted. Please try again.', 'કાઢી શકાયું નહીં. ફરી કરો.')); });
+      case 'h24': S.h24 = v === '1'; keep('h24', S.h24); dlg.close(); return draw(true);
+    }
+  }
+  document.addEventListener('click', e => { if (Date.now() - quiet < 350 && e.target.closest('.dial,.grid,#hero')) return; const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a, b.dataset.v, b); else if (e.target === dlg) dlg.close(); });
+  document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.slot')) { e.preventDefault(); openSlot(+e.target.dataset.v); } else if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.gp')) { e.preventDefault(); act('gp', e.target.dataset.v, e.target); } else if (/^Arrow(Left|Right)$/.test(e.key) && !dlg.open && !e.ctrlKey && !e.metaKey && !e.altKey && ['today', 'month'].includes(S.tab) && !e.target.closest?.('input,select,textarea,.seg')) step(e.key === 'ArrowRight' ? 1 : -1); });
+  $('#city').onclick = openCity; $('#lang').onclick = () => { S.lang = S.lang === 'gu' ? 'en' : 'gu'; keep('lang', S.lang); draw(true); };
+  const readForm = () => S.draft = { kind: $('#f-kind').value, date: $('#f-date').value, time: $('#f-time').value, name: $('#f-name').value };
+  document.addEventListener('input', e => { const i = e.target.id; if (i === 'scr') seek(heroDay().sr + +e.target.value * MIN, true); else if (i === 'psl') { stop(); S.po = +e.target.value; plPaint(); } else if (i === 'fq') { S.fq = e.target.value; $('#evs').innerHTML = evList(); } else if (i === 'cq') $('#cl').innerHTML = cityRows(e.target.value.trim().toLowerCase()); else if (i.startsWith('f-')) { readForm(); $('#res').innerHTML = result(); } });
+  document.addEventListener('change', e => { const i = e.target.id; if (i === 'pick' && /^\d{4}-/.test(e.target.value)) { const [y, m, d] = e.target.value.split('-').map(Number); if (y >= 1950 && y < 2100) { S.dn = P.toDn(y, m, d); S.at = null; draw(true); turn(1); } } else if (i === 'moon') { S.moon = +e.target.value; keep('moon', S.moon); draw(true); $('#moon').focus({ preventScroll: true }); } });
+  document.addEventListener('submit', e => { e.preventDefault(); const go1 = e.target.querySelector('.btn.main');
+    if (e.target.id === 'askf') { const i = $('#ask-q'), v = i.value; if (!busy) i.value = ''; return ask(v); }
+    if (e.target.id === 'mailf') { const m = $('#s-mail').value.trim(); go1.disabled = true; return Backend.sendCode(m).then(() => openAccount(m), x => { go1.disabled = false; authErr(x); }); }
+    if (e.target.id === 'codef') { go1.disabled = true; return Backend.verify(e.target.dataset.mail, $('#s-code').value.trim()).then(() => { dlg.close(); attach(Backend.family()); draw(true); toast(T('Signed in', 'સાઇન ઇન થયું')); }, x => { go1.disabled = false; authErr(x); }); }
+    if (e.target.id === 'ff') { readForm(); if (!valid(S.draft)) return toast(T('Enter a date first.', 'પહેલાં તારીખ લખો.')); if (!S.draft.name.trim()) { $('#f-name').focus(); return toast(T('Add a name, then save.', 'નામ લખો, પછી સાચવો.')); } saveP(S.draft); S.draft = { ...S.draft, name: '' }; draw(true); toast(T('Saved', 'સચવાયું')); } else if (e.target.id === 'own') { const n = $('#o-n').value.trim(), a = +$('#o-a').value, o = +$('#o-o').value; if (n) setLoc({ n: [n, n], lat: a, lon: o, tz: $('#o-z').value }); } });
+  let from = 'today'; const order = ['today', 'month', 'festivals', 'muhurat', 'planets', 'family'];
+  function enter() { stop(); const k = Math.sign(order.indexOf(S.tab) - order.indexOf(from)) || 1; if (from !== S.tab) slide($('#main'), k); from = S.tab; if (S.tab === 'today') { sweep(); feast(); } else { sway(); countUp(); $('.yearbar')?.classList.add('grow'); } }
+  addEventListener('hashchange', () => { S.at = null; draw(); scrollTo(0, 0); enter(); });
+  // every second: countdown. When a slot, tithi or window changes, the page redraws so no row goes stale.
+  const sig = () => { const d = liveDay(), n = now(), f = l => l.map(x => +(x.s <= n && x.e > n)).join(''); return [today(), d.dn, f(d.chog), f(d.hora), f(d.tithis), f(d.naks), f(d.yogas), f(d.karans), f(d.good), f(d.avoid)].join(); };
+  let last = today(), was = sig(), secs = 0;
+  setInterval(() => {
+    if (S.tab !== 'today' || document.hidden) return; const n = today(); let s = null;
+    if (!grab && !dlg.open && (s = sig()) !== was) { was = s; if (S.dn === last && n !== last) S.dn = n; last = n; const q = document.activeElement, k = q?.dataset?.a ? `[data-a="${q.dataset.a}"][data-v="${q.dataset.v}"]` : q?.id ? '#' + q.id : ''; if (S.dn === n) { draw(true); if (k) $('#main ' + k)?.focus({ preventScroll: true }); } return; }
+    if (S.dn !== n || S.at != null) return; const e = $('.tick'); if (e) e.textContent = ticking(+e.dataset.t, ...e.dataset.w.split('|')); if (++secs % 20 === 0 && !grab) paint();
+  }, 1000);
+  const boot = s => { if (s && typeof s === 'object') for (const k of ['cal', 'cy', 'cm', 'gm', 'sel', 'fy', 'ff', 'fq', 'my', 'best', 'py', 'draft', 'sy', 'view']) if (s[k] !== undefined) S[k] = s[k]; draw(); from = S.tab; enter(); };
+  const hot = window.claude?.hot; hot?.snapshot?.(() => ({ ...S, fam: undefined, loc: undefined })); if (hot?.ready) { draw(); hot.ready(boot); } else boot(hot?.data);
+}
