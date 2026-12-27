@@ -7,6 +7,10 @@
   const mod = (a, n) => ((a % n) + n) % n;
   const J2000 = Date.UTC(2000, 0, 1, 12);
 
+  // How far clocks run from the even time of the planets. Measured up to 2026, best estimate after that (Stephenson, Morrison and Hohenkerk).
+  const DT = [[2000, 63.8], [2010, 66.1], [2020, 69.4], [2026, 68.9], [2030, 69.3], [2040, 71.8], [2060, 77.6], [2080, 84.7], [2100, 93.2], [2120, 103.3], [2140, 115.1], [2160, 128.8], [2180, 144.7], [2200, 163], [2220, 183.5]];
+  A.SetDeltaTFunction(u => { const y = 2000 + u / 365.2425; if (y < 2000 || y > 2220) return A.DeltaT_EspenakMeeus(u); const k = Math.max(1, DT.findIndex(x => x[0] >= y)), [a, p] = DT[k - 1], [b, q] = DT[k]; return p + (q - p) * (y - a) / (b - a); });
+
   /* ---------- time zones ---------- */
   const fmtCache = {};
   function offset(t, tz) {
@@ -21,16 +25,17 @@
   function wall(dn, h, mi, tz) { const g = dn * DAY + h * HR + mi * MIN; let t = g - offset(g, tz); return g - offset(t, tz); }
 
   /* ---------- longitudes ---------- */
-  const node = t => mod(125.04452 - 0.05295376 * (t - J2000) / DAY, 360);
-  // Lahiri ayanamsha, with nutation so that it pairs with apparent longitudes
-  const ayan = t => { const y = (t - J2000) / DAY / 365.25; return 23.8596 + y * 50.29 / 3600 + 1.11e-4 * y * y / 3600 - 17.2 / 3600 * Math.sin(node(t) * R); };
+  const node = t => { const d = (t - J2000) / DAY, c = d / 36525; return mod(125.04452 - 0.0529537649 * d + 0.0020708 * c * c, 360); };      // mean Rahu
+  const nut = t => -17.2 / 3600 * Math.sin(node(t) * R) - 1.32 / 3600 * Math.sin(2 * A.SunPosition(new Date(t)).elon * R);
+  // Lahiri ayanamsha: 23°15'00.658" on 21 March 1956, the Government of India value, with nutation so that it pairs with apparent longitudes
+  const ayan = t => { const y = (t - J2000) / DAY / 365.25; return 23.857092 + y * 50.28796 / 3600 + 1.11e-4 * y * y / 3600 - 17.2 / 3600 * Math.sin(node(t) * R); };
   const sunT = t => A.SunPosition(new Date(t)).elon;
   const moonT = t => A.EclipticGeoMoon(new Date(t)).lon;
   const sunS = t => mod(sunT(t) - ayan(t), 360), moonS = t => mod(moonT(t) - ayan(t), 360);
   const BODIES = ['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu'];
   function trop(b, t) {
     if (b === 'Sun') return sunT(t); if (b === 'Moon') return moonT(t);
-    if (b === 'Rahu') return node(t); if (b === 'Ketu') return mod(node(t) + 180, 360);
+    if (b === 'Rahu') return mod(node(t) + nut(t), 360); if (b === 'Ketu') return mod(node(t) + nut(t) + 180, 360);
     return A.Ecliptic(A.GeoVector(b, new Date(t), true)).elon;
   }
   const sid = (b, t) => mod(trop(b, t) - ayan(t), 360);

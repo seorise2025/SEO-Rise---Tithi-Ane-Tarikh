@@ -1,7 +1,7 @@
 /* Where the numbers and rules come from. Shown in the app, stored in the database, and read by the AI. */
 (root => {
   const S = {};
-  S.version = '2027.1';
+  S.version = '2027.2';
   // role: calc = the numbers are computed with it. text = a book or office to check rules against.
   S.list = [
     { id: 'astronomy-engine', role: 'calc', n: ['Astronomy Engine', 'એસ્ટ્રોનોમી એન્જિન'], by: 'Don Cross', url: 'https://github.com/cosinekitty/astronomy', licence: 'MIT, free for commercial use',
@@ -25,6 +25,7 @@
     { id: 'month', n: ['Months and years', 'મહિના અને વર્ષ'], d: ['Gujarati months end on Amas and the year starts on Kartak Sud Padvo. A month with no sankranti is Adhik.', 'ગુજરાતી મહિનો અમાસે પૂરો થાય અને વર્ષ કારતક સુદ પડવે શરૂ થાય. જે મહિનામાં સંક્રાંતિ ન હોય તે અધિક.'], src: ['astronomy-engine', 'crc-1955'] },
     { id: 'festival', n: ['Festival dates', 'તહેવારની તારીખ'], d: ['Each festival has a tithi and a part of the day when that tithi must be running, such as sunrise, midday, pradosh or midnight.', 'દરેક તહેવારની તિથિ અને તે તિથિ દિવસના કયા ભાગમાં હોવી જોઈએ તે નક્કી છે, જેમ કે સૂર્યોદય, મધ્યાહ્ન, પ્રદોષ કે મધરાત.'], src: ['dharmasindhu', 'nirnayasindhu', 'pac'] },
     { id: 'muhurat', n: ['Muhurat dates', 'મુહૂર્તની તારીખ'], d: ['A date passes only if its weekday, tithi, nakshatra, yog and karan fit the occasion, and no blocked period such as Kamurta covers it. Lagna and the couple’s own charts are not checked.', 'વાર, તિથિ, નક્ષત્ર, યોગ અને કરણ પ્રસંગને અનુકૂળ હોય અને કમુરતાં જેવો સમય ન હોય તો જ તારીખ લેવાય. લગ્નકુંડળી અને લગ્ન (ઉદિત રાશિ) તપાસાતાં નથી.'], src: ['muhurta-chintamani'] },
+    { id: 'kundli', n: ['Kundli and matching', 'કુંડળી અને મેળાપક'], d: ['The lagna is the point of the zodiac rising in the east at the birth time and place. Matching gives 36 points from the two Moon positions. Mahadasha is Vimshottari.', 'જન્મના સમયે અને સ્થળે પૂર્વમાં ઊગતું રાશિચક્રનું બિંદુ એટલે લગ્ન. બંનેના ચંદ્ર પરથી 36 ગુણ ગણાય છે. મહાદશા વિંશોત્તરી છે.'], src: ['astronomy-engine', 'crc-1955'] },
     { id: 'ast', n: ['Guru and Shukra ast', 'ગુરુ અને શુક્રનો અસ્ત'], d: ['A planet is ast when the sky is still too bright to see it as it rises or sets. The app works this out for your city.', 'ગ્રહ ઊગે કે આથમે ત્યારે આકાશ એટલું ઉજ્જ્વળ હોય કે દેખાય નહીં ત્યારે અસ્ત ગણાય. તમારા શહેર પ્રમાણે ગણાય છે.'], src: ['astronomy-engine'] }
   ];
   // Set a name and date here only after a real pandit has signed off the rules.

@@ -1,6 +1,21 @@
 {
-  "name": "tithi-and-tarikh", "version": "1.0.0", "private": true,
-  "engines": { "node": ">=22" },
-  "scripts": { "start": "node server/index.mjs", "db:schema": "node db/apply.mjs", "db:seed": "node db/seed.mjs", "test": "node --test server/test.mjs" },
-  "dependencies": { "@anthropic-ai/sdk": "^1.25.0", "jose": "^6.3.1", "pg": "^8.23.1" }
+  "name": "tithi-and-tarikh",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server/index.mjs",
+    "db:schema": "node db/apply.mjs",
+    "db:seed": "node db/seed.mjs",
+    "test": "node --test server/test.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "jose": "^6.3.1",
+    "pg": "^8.23.1"
+  },
+  "license": "SEE LICENSE IN LICENSE",
+  "author": "SEO Rise"
 }

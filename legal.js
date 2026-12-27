@@ -2,8 +2,8 @@
 (root => {
   const L = {
     date: ['27 December 2026', '27 ડિસેમ્બર 2026'],
-    // Fill both in before launch. They show on both pages.
-    owner: null, email: null
+    // Shown on both pages.
+    owner: 'SEO Rise', email: 'nimitt@seorise.io'
   };
   L.privacy = srv => [
     [['The short version', 'ટૂંકમાં'], [
@@ -15,6 +15,7 @@
       ['You choose what to add: a name, a type, a date and, if you like, a time. We use it only to find the tithi each year.', 'શું લખવું તે તમે નક્કી કરો છો: નામ, પ્રકાર, તારીખ અને ઇચ્છો તો સમય. દર વર્ષે તિથિ શોધવા માટે જ તે વપરાય છે.'],
       srv ? ['When you sign in, the list is saved in our database, held by Supabase. Other users cannot see it.', 'સાઇન ઇન કરો ત્યારે યાદી અમારા ડેટાબેઝમાં સચવાય છે, જે Supabase પાસે છે. બીજા વાપરનાર તેને જોઈ શકતા નથી.']
         : ['Where Claude allows it, the list is also saved in a private space tied to your Claude account. Other visitors cannot see it, and neither can the app’s owner. If Claude does not allow it, the list stays on your device only. The Family page tells you which one applies.', 'Claude પરવાનગી આપે ત્યાં યાદી તમારા Claude એકાઉન્ટ સાથે જોડાયેલી ખાનગી જગ્યામાં પણ સચવાય છે. બીજા મુલાકાતી કે ઍપના માલિક તેને જોઈ શકતા નથી. પરવાનગી ન હોય તો યાદી ફક્ત તમારા ફોનમાં રહે છે. પરિવારના પેજ પર લખેલું હોય છે કે ક્યાં સચવાય છે.'],
+      ['Birth details typed on the Kundli and Matching pages are worked out on your device. They are not saved or sent, unless you type them into a question for the AI. The name on a share card stays on your device.', 'કુંડળી અને મેળાપકના પેજ પર લખેલી જન્મની વિગત તમારા ફોનમાં જ ગણાય છે. તે સચવાતી કે મોકલાતી નથી, સિવાય કે તમે AIને પ્રશ્નમાં લખો. શેર કાર્ડ પરનું નામ તમારા ફોનમાં રહે છે.'],
       ['Add other people’s dates only if they would be fine with it.', 'બીજાની તારીખ તેમને વાંધો ન હોય તો જ ઉમેરો.']]],
     [['When you ask a question', 'તમે પ્રશ્ન પૂછો ત્યારે'], [
       ['Your question, the earlier messages in that chat, your city name, your language and the panchang results are sent to Claude, an AI made by Anthropic. Your family list is not sent. Please do not type private details into a question.', 'તમારો પ્રશ્ન, એ વાતચીતના આગળના સંદેશા, શહેરનું નામ, ભાષા અને પંચાંગનું પરિણામ Anthropicના AI Claudeને મોકલાય છે. પરિવારની યાદી મોકલાતી નથી. પ્રશ્નમાં અંગત વિગતો ન લખશો.'],
@@ -35,7 +36,7 @@
       ...(srv ? [] : [['The app is free today. The AI helper needs your own Claude account, and Anthropic’s terms apply to it.', 'ઍપ અત્યારે મફત છે. AI સહાયક માટે તમારું પોતાનું Claude એકાઉન્ટ જોઈએ અને તેના પર Anthropicની શરતો લાગુ પડે છે.']])]],
     [['Dates can differ', 'તારીખમાં ફેર હોઈ શકે'], [
       ['We work out every date with care, but we cannot promise that all of them are free of mistakes. Panchangs, sampradays and family customs can differ by a day. Times depend on the city you pick.', 'દરેક તારીખ કાળજીથી ગણીએ છીએ, પણ એકેય ભૂલ નહીં હોય એવી ખાતરી આપી શકતા નથી. પંચાંગ, સંપ્રદાય અને કુટુંબના રિવાજ પ્રમાણે એક દિવસનો ફેર હોઈ શકે. સમય તમે પસંદ કરેલા શહેર પ્રમાણે છે.'],
-      ['Before you book or pay for a wedding, vastu, janoi, mundan or Shradh, confirm the date with your own pandit. The app does not check lagna or birth charts.', 'લગ્ન, વાસ્તુ, જનોઈ, બાબરી કે શ્રાદ્ધ માટે બુકિંગ કે ખર્ચ કરતા પહેલાં તમારા ગોર મહારાજ પાસે તારીખ પાકી કરો. ઍપ લગ્નકુંડળી કે જન્મકુંડળી તપાસતી નથી.']]],
+      ['Before you book or pay for a wedding, vastu, janoi, mundan or Shradh, confirm the date with your own pandit. The muhurat dates do not check lagna or birth charts. A kundli score is a tradition, not advice on whom to marry.', 'લગ્ન, વાસ્તુ, જનોઈ, બાબરી કે શ્રાદ્ધ માટે બુકિંગ કે ખર્ચ કરતા પહેલાં તમારા ગોર મહારાજ પાસે તારીખ પાકી કરો. મુહૂર્તની તારીખમાં લગ્ન કે જન્મકુંડળી તપાસાતી નથી. કુંડળીના ગુણ પરંપરા છે, કોની સાથે લગ્ન કરવા તેની સલાહ નથી.']]],
     [['The AI helper', 'AI સહાયક'], [
       ['AI writes the answers and can make mistakes. Check the date on the app’s own pages. Its answers are not medical, legal or money advice.', 'જવાબ AI લખે છે અને તેમાં ભૂલ હોઈ શકે. તારીખ ઍપના પેજ પર જોઈ લો. તેના જવાબ તબીબી, કાનૂની કે નાણાકીય સલાહ નથી.']]],
     [['Faith and results', 'શ્રદ્ધા અને પરિણામ'], [
@@ -44,7 +45,7 @@
       ['Do not break or overload the app, look for other people’s data, use it to harm or frighten anyone, or present it as your own.', 'ઍપને નુકસાન ન કરો, બીજાની માહિતી ન શોધો, કોઈને હાનિ કે ડર પહોંચાડવા ન વાપરો અને તેને પોતાની ઍપ તરીકે ન બતાવો.'],
       ['You may copy or share dates for your family and community.', 'પરિવાર અને સમાજ માટે તારીખો કૉપી કે શેર કરી શકો છો.']]],
     [['Who owns what', 'માલિકી'], [
-      ['The app’s design, text and code belong to its owner, except parts made by others, such as Astronomy Engine by Don Cross (MIT licence). What you type stays yours.', 'ઍપની ડિઝાઇન, લખાણ અને કોડ તેના માલિકના છે, સિવાય કે બીજાએ બનાવેલા ભાગ, જેમ કે Don Crossનું Astronomy Engine (MIT licence). તમે જે લખો તે તમારું જ રહે છે.']]],
+      ['The app’s name, design, text and code belong to SEO Rise. All rights reserved, except parts made by others, such as Astronomy Engine by Don Cross (MIT licence). What you type stays yours.', 'ઍપનું નામ, ડિઝાઇન, લખાણ અને કોડ SEO Riseના છે. બધા હક સુરક્ષિત, સિવાય કે બીજાએ બનાવેલા ભાગ, જેમ કે Don Crossનું Astronomy Engine (MIT licence). તમે જે લખો તે તમારું જ રહે છે.']]],
     [['Our responsibility', 'અમારી જવાબદારી'], [
       ['The app is given as it is. It may change, stop or lose data, so keep your own copy of important dates. As far as the law allows, we are not responsible for loss that comes from relying on it. Nothing here takes away rights that the law gives you.', 'ઍપ જેવી છે તેવી આપીએ છીએ. તે બદલાઈ, બંધ થઈ કે માહિતી ગુમાવી શકે, એટલે મહત્ત્વની તારીખો અલગ લખી રાખો. કાયદો પરવાનગી આપે ત્યાં સુધી, તેના પર આધાર રાખવાથી થતા નુકસાન માટે અમે જવાબદાર નથી. કાયદાએ આપેલા તમારા હક અહીં ઓછા થતા નથી.']]],
     [['Changes', 'ફેરફાર'], [['We may update these terms. The date on this page shows the latest version.', 'અમે આ શરતો બદલી શકીએ. પેજ પરની તારીખ છેલ્લો ફેરફાર બતાવે છે.']]]

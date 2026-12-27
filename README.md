@@ -9,6 +9,7 @@ A Gujarati panchang with its own calculation, a Postgres database, sign in and a
 | Calculation | `engine.js`, `festivals.js`, `data.js`, `astronomy.browser.min.js` (MIT) |
 | Sources and methods | `sources.js`, shown in the app under Sources and science |
 | AI tools and instructions | `tools.js`. The AI gets every date from these seven tools |
+| Kundli, matching, tithi finder | `kundli.js` |
 | Privacy and terms | `legal.js` |
 | App | `index.html`, `app.css`, `app.js`, `cloud.js`, `sw.js` (offline), `app.webmanifest`, `icons/` |
 | Server | `server/index.mjs` (pages and API), `server/ai.mjs` (Claude) |
@@ -18,7 +19,7 @@ The app launches as a claude.ai artifact. There it needs no server, no database 
 
 ## Before launch
 
-Fill in `owner` and `email` in `legal.js`. They show on the privacy and terms pages.
+The owner and contact email are in `legal.js`. They show on the privacy and terms pages.
 
 ## Run it on your own site
 
@@ -59,3 +60,7 @@ Run the seed again each year, and after any change to a rule. It replaces the ye
 
 - The muhurat and festival rules have not been reviewed by a pandit yet. The app says so. After a review, fill `review` in `sources.js`.
 - Mundan and Janoi dates have not been compared with any published list.
+
+## Owner
+
+Copyright 2026 SEO Rise. All rights reserved. See `LICENSE`. Parts made by others keep their own licence.
