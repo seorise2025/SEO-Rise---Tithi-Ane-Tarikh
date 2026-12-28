@@ -6,10 +6,10 @@ import { brotliCompressSync, gzipSync, constants as Z } from 'node:zlib';
 import pg from 'pg';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { answer, makeClient, MODEL, Anthropic } from './ai.mjs';
-import { FILES, page, moved, home, sitemap, robots, llms, missing } from './pages.mjs';
+import { FILES, page, moved, appPage, sitemap, robots, llms, missing } from './pages.mjs';
 
 pg.types.setTypeParser(1082, x => x); // keep dates as text, so no time zone can move them
-const TYPES = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', webmanifest: 'application/manifest+json', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml', xml: 'application/xml; charset=utf-8', txt: 'text/plain; charset=utf-8' };
+const TYPES = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', webmanifest: 'application/manifest+json', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', xml: 'application/xml; charset=utf-8', txt: 'text/plain; charset=utf-8' };
 const BASE = 'https://site.invalid'; // stands in for the real address while a page sits in the cache
 class Oops extends Error { constructor(status, code) { super(code); this.status = status; } }
 
@@ -55,7 +55,7 @@ export function app({ pool, ai = null, keys, auth = {}, dailyLimit = 500, site =
     const buf = Buffer.isBuffer(data) ? data : Buffer.from(data), tag = `W/"${createHash('sha1').update(buf).digest('base64url')}"`, h = { ...HEAD, 'content-type': TYPES[type], 'cache-control': cache, etag: tag, vary: 'accept-encoding' };
     if (status === 200 && req.headers['if-none-match'] === tag) { res.writeHead(304, h); return res.end(); }
     let out = buf; const enc = req.headers['accept-encoding'] || '';
-    if (type !== 'png' && type !== 'jpg' && buf.length > 1000) { if (/\bbr\b/.test(enc)) { out = brotliCompressSync(buf, { params: { [Z.BROTLI_PARAM_QUALITY]: 5 } }); h['content-encoding'] = 'br'; } else if (/\bgzip\b/.test(enc)) { out = gzipSync(buf); h['content-encoding'] = 'gzip'; } }
+    if (type !== 'png' && type !== 'jpg' && type !== 'webp' && buf.length > 1000) { if (/\bbr\b/.test(enc)) { out = brotliCompressSync(buf, { params: { [Z.BROTLI_PARAM_QUALITY]: 5 } }); h['content-encoding'] = 'br'; } else if (/\bgzip\b/.test(enc)) { out = gzipSync(buf); h['content-encoding'] = 'gzip'; } }
     res.writeHead(status, { ...h, 'content-length': out.length }); res.end(req.method === 'HEAD' ? undefined : out);
   };
   // The public address, for canonical links and the sitemap. SITE_URL wins, else the address in the request.
@@ -63,11 +63,11 @@ export function app({ pool, ai = null, keys, auth = {}, dailyLimit = 500, site =
   const made = new Map(), keep = async (key, make) => { const now = Date.now(); let x = made.get(key); if (!x || now - x.at > 3e5) { const v = await make(now); if (v == null) return null; made.delete(key); made.set(key, x = { at: now, v }); if (made.size > 450) made.delete(made.keys().next().value); } return x.v; };
   async function read(req, res, path) {
     const base = baseOf(req), put = (status, type, text, cache = 'public, max-age=300') => send(req, res, status, type, text.replaceAll(BASE, base), cache);
-    if (path === '/' || path === '/index.html') return put(200, 'html', await keep('/', async now => home(await readFile(new URL('../index.html', import.meta.url), 'utf8'), BASE, now, verify)), 'no-cache');
+    if (path === '/app') return put(200, 'html', await keep('/app', async now => appPage(await readFile(new URL('../index.html', import.meta.url), 'utf8'), BASE, now)), 'no-cache');
     if (path === '/robots.txt') return put(200, 'txt', robots(BASE)); if (path === '/sitemap.xml') return put(200, 'xml', await keep(path, now => sitemap(BASE, now))); if (path === '/llms.txt') return put(200, 'txt', await keep(path, now => llms(BASE, now)));
     const f = path.slice(1); if (FILES.has(f)) return send(req, res, 200, f.split('.').pop(), await readFile(new URL('../' + f, import.meta.url)), 'no-cache');
     const to = moved(path); if (to) { res.writeHead(to[0], { ...HEAD, location: to[1], 'cache-control': 'public, max-age=300' }); return res.end(); }
-    const html = await keep(path, now => page(path, BASE, now)); if (html) return put(200, 'html', html);
+    const html = await keep(path, now => page(path, BASE, now, verify)); if (html) return put(200, 'html', html);
     if (/\.\w+$/.test(path)) throw new Oops(404, 'not_found'); return put(404, 'html', missing(BASE), 'no-store');
   }
 

@@ -7,6 +7,7 @@
   /* ---------- state ---------- */
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const near = D.cities.find(c => c[4] === zone) || D.cities[0];
+  const said = /[?&]lang=(en|gu)\b/.exec(location.search)?.[1]; if (said) { keep('lang', said); try { history.replaceState(null, '', location.pathname + location.hash); } catch { } }
   const S = { lang: load('lang', 'en'), loc: load('loc', null) || cityLoc(near), h24: load('h24', false), tab: 'today', dn: 0, sel: 0, cal: 'en', cy: 0, cm: 0, gm: 0, fy: 0, view: 'next', fold: {}, src: null, ff: 'main', fq: '', occ: load('occ', 'vivah'), my: 0, best: false, py: 0, moon: load('moon', 7), fam: load('fam', []), draft: null, sy: 0, at: null, po: 0, pb: 'Jupiter' };
   function cityLoc(c) { return { n: [c[0], c[1]], lat: c[2], lon: c[3], tz: c[4] }; }
   let p = P.place(S.loc);
@@ -355,7 +356,7 @@
     }, () => { });
   }
   async function wipe() {
-    if (Backend.kind === 'server' && Backend.user) await Backend.erase();
+    if (Backend.accounts && Backend.user) await Backend.erase();
     else if (store) for (const x of S.fam) if (!wait.has(x.id)) await store.doc(x.id).delete();
     wait.clear(); S.fam = []; talk.length = 0; busy?.abort(); for (const k of Object.keys(localStorage)) if (k.startsWith('gp.')) localStorage.removeItem(k);
   }
@@ -549,7 +550,7 @@ const l = [[d.sr - DAY / 2, '#04061a', '#1d1547'], [d.sr - 80 * MIN, '#070a26', 
   function vLegal(k) {
     const srv = Backend.kind === 'server', web = Backend.kind === 'web', priv = k === 'privacy', who = LEGAL.owner || LEGAL.email ? `${esc(LEGAL.owner || '')}${LEGAL.email ? `<br><a href="mailto:${esc(LEGAL.email)}">${esc(LEGAL.email)}</a>` : ''}` : T('The owner’s name and email will be added here before launch.', 'લૉન્ચ પહેલાં માલિકનું નામ અને ઇમેઇલ અહીં ઉમેરાશે.');
     return `<section class="band legal"><div class="wrap"><h1 class="pg">${priv ? T('Privacy policy', 'ગોપનીયતા નીતિ') : T('Terms of use', 'વાપરવાની શરતો')}</h1><p class="soft">${T('Last updated', 'છેલ્લો ફેરફાર')}: ${t(LEGAL.date)}</p>
-      ${LEGAL[k](srv, web).map(([h, ps]) => `<h2>${t(h)}</h2>${ps.map(x => `<p>${t(x)}</p>`).join('')}`).join('')}
+      ${LEGAL[k](srv, web && Backend.accounts ? 'accounts' : web).map(([h, ps]) => `<h2>${t(h)}</h2>${ps.map(x => `<p>${t(x)}</p>`).join('')}`).join('')}
       ${priv ? `<p><a href="${web ? 'https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement' : 'https://www.anthropic.com/legal/privacy'}" target="_blank" rel="noopener">${web ? T('GitHub’s privacy policy', 'GitHubની ગોપનીયતા નીતિ') : T('Anthropic’s privacy policy', 'Anthropicની ગોપનીયતા નીતિ')}</a></p>` : ''}
       <h3>${T('Contact', 'સંપર્ક')}</h3><p>${who}</p>
       ${priv ? `<details class="wipe"><summary>${T('Delete my data', 'મારી માહિતી કાઢી નાખો')}</summary><p>${T('This removes your family list, city and settings. It cannot be undone.', 'તમારી પરિવારની યાદી, શહેર અને સેટિંગ નીકળી જશે. પાછું લાવી શકાશે નહીં.')}</p><button class="btn main" data-a="wipe">${T('Delete everything', 'બધું કાઢી નાખો')}</button></details>` : ''}

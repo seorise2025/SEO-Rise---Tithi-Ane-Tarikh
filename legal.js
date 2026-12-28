@@ -1,4 +1,4 @@
-/* Privacy policy and terms. Text depends on where the app runs: inside Claude, on its own server, or on free static hosting (web), which has no AI and no accounts. */
+/* Privacy policy and terms. Text depends on where the app runs: inside Claude, on its own server, or on free static hosting (web), which has no AI. There, web is 'accounts' when people can sign in. */
 (root => {
   const L = {
     date: ['28 December 2026', '28 ડિસેમ્બર 2026'],
@@ -14,18 +14,20 @@
     [['Your family list', 'પરિવારની યાદી'], [
       ['You choose what to add: a name, a type, a date and, if you like, a time. We use it only to find the tithi each year.', 'શું લખવું તે તમે નક્કી કરો છો: નામ, પ્રકાર, તારીખ અને ઇચ્છો તો સમય. દર વર્ષે તિથિ શોધવા માટે જ તે વપરાય છે.'],
       srv ? ['When you sign in, the list is saved in our database, held by Supabase. Other users cannot see it.', 'સાઇન ઇન કરો ત્યારે યાદી અમારા ડેટાબેઝમાં સચવાય છે, જે Supabase પાસે છે. બીજા વાપરનાર તેને જોઈ શકતા નથી.']
+        : web === 'accounts' ? ['The list stays on your device. If you sign in, it is also saved in our database, held by Supabase, so you can open it on another device. Other users cannot see it.', 'યાદી તમારા ફોન કે કમ્પ્યૂટરમાં રહે છે. સાઇન ઇન કરો તો તે અમારા ડેટાબેઝમાં પણ સચવાય છે, જે Supabase પાસે છે, જેથી બીજા ફોન પર ખોલી શકાય. બીજા વાપરનાર તેને જોઈ શકતા નથી.']
         : web ? ['The list stays on your device only. We never receive it. If you clear your browser data, the list goes too, so keep a copy of important dates.', 'યાદી ફક્ત તમારા ફોન કે કમ્પ્યૂટરમાં રહે છે. તે અમને મળતી નથી. બ્રાઉઝરની માહિતી સાફ કરશો તો યાદી પણ જશે, એટલે મહત્ત્વની તારીખો અલગ લખી રાખો.']
         : ['Where Claude allows it, the list is also saved in a private space tied to your Claude account. Other visitors cannot see it, and neither can the app’s owner. If Claude does not allow it, the list stays on your device only. The Family page tells you which one applies.', 'Claude પરવાનગી આપે ત્યાં યાદી તમારા Claude એકાઉન્ટ સાથે જોડાયેલી ખાનગી જગ્યામાં પણ સચવાય છે. બીજા મુલાકાતી કે ઍપના માલિક તેને જોઈ શકતા નથી. પરવાનગી ન હોય તો યાદી ફક્ત તમારા ફોનમાં રહે છે. પરિવારના પેજ પર લખેલું હોય છે કે ક્યાં સચવાય છે.'],
       web ? ['Birth details typed on the Kundli and Matching pages are worked out on your device. They are not saved or sent. The name on a share card stays on your device.', 'કુંડળી અને મેળાપકના પેજ પર લખેલી જન્મની વિગત તમારા ફોનમાં જ ગણાય છે. તે સચવાતી કે મોકલાતી નથી. શેર કાર્ડ પરનું નામ તમારા ફોનમાં રહે છે.']
         : ['Birth details typed on the Kundli and Matching pages are worked out on your device. They are not saved or sent, unless you type them into a question for the AI. The name on a share card stays on your device.', 'કુંડળી અને મેળાપકના પેજ પર લખેલી જન્મની વિગત તમારા ફોનમાં જ ગણાય છે. તે સચવાતી કે મોકલાતી નથી, સિવાય કે તમે AIને પ્રશ્નમાં લખો. શેર કાર્ડ પરનું નામ તમારા ફોનમાં રહે છે.'],
       ['Add other people’s dates only if they would be fine with it.', 'બીજાની તારીખ તેમને વાંધો ન હોય તો જ ઉમેરો.']]],
-    ...(web ? [] : [[['When you ask a question', 'તમે પ્રશ્ન પૂછો ત્યારે'], [
+    ...(web ? [[['When you write to us', 'તમે અમને લખો ત્યારે'], [
+      ['The contact form saves your name, email, topic, language and message in our database, held by Supabase. We use them to reply to you. Ask us and we will delete them.', 'સંપર્ક ફોર્મ તમારું નામ, ઇમેઇલ, વિષય, ભાષા અને સંદેશ અમારા ડેટાબેઝમાં સાચવે છે, જે Supabase પાસે છે. તે ફક્ત જવાબ આપવા વપરાય છે. કહેશો તો કાઢી નાખીશું.']]]] : [[['When you ask a question', 'તમે પ્રશ્ન પૂછો ત્યારે'], [
       ['Your question, the earlier messages in that chat, your city name, your language and the panchang results are sent to Claude, an AI made by Anthropic. Your family list is not sent. Please do not type private details into a question.', 'તમારો પ્રશ્ન, એ વાતચીતના આગળના સંદેશા, શહેરનું નામ, ભાષા અને પંચાંગનું પરિણામ Anthropicના AI Claudeને મોકલાય છે. પરિવારની યાદી મોકલાતી નથી. પ્રશ્નમાં અંગત વિગતો ન લખશો.'],
       srv ? ['We save your questions and answers in our database so you can carry on the chat. Anthropic may keep them for up to 30 days.', 'વાતચીત આગળ ચાલે તે માટે તમારા પ્રશ્નો અને જવાબ અમારા ડેટાબેઝમાં સચવાય છે. Anthropic તેને 30 દિવસ સુધી રાખી શકે.']
         : ['The app does not save your questions, and the owner does not see them. They run through your own Claude account and count towards its limits. Anthropic’s own privacy policy covers what Anthropic keeps.', 'ઍપ તમારા પ્રશ્નો સાચવતી નથી અને માલિક તેને જોતા નથી. તે તમારા પોતાના Claude એકાઉન્ટથી ચાલે છે અને તેની મર્યાદામાં ગણાય છે. Anthropic શું રાખે છે તે તેની પોતાની ગોપનીયતા નીતિ પ્રમાણે છે.']]]]),
     [['Other companies involved', 'બીજી કંપનીઓ'], [
       srv ? ['Supabase holds accounts and saved lists. Anthropic answers questions. Google sends the letter styles (fonts), so it sees your internet address.', 'Supabase એકાઉન્ટ અને યાદી રાખે છે. Anthropic પ્રશ્નોના જવાબ આપે છે. Google અક્ષરોની શૈલી (ફોન્ટ) મોકલે છે, એટલે તેને તમારું ઇન્ટરનેટ સરનામું દેખાય છે.']
-        : web ? ['GitHub hosts this site and Google sends the letter styles (fonts). Both see your internet address, as any website does.', 'આ સાઇટ GitHub પર ચાલે છે અને Google અક્ષરોની શૈલી (ફોન્ટ) મોકલે છે. દરેક વેબસાઇટની જેમ બંનેને તમારું ઇન્ટરનેટ સરનામું દેખાય છે.']
+        : web ? ['GitHub hosts this site, Supabase holds our database, and Google sends the letter styles (fonts). Each of them sees your internet address when your browser connects to it.', 'આ સાઇટ GitHub પર ચાલે છે, ડેટાબેઝ Supabase પાસે છે અને Google અક્ષરોની શૈલી (ફોન્ટ) મોકલે છે. તમારું બ્રાઉઝર તેમની સાથે જોડાય ત્યારે તેમને તમારું ઇન્ટરનેટ સરનામું દેખાય છે.']
         : ['Anthropic runs Claude, where this app lives. Google sends the letter styles (fonts), so it sees your internet address. If you open the app with a work or team Claude account, its owner may be able to see that you opened it.', 'આ ઍપ જેના પર ચાલે છે તે Claude Anthropic ચલાવે છે. Google અક્ષરોની શૈલી (ફોન્ટ) મોકલે છે, એટલે તેને તમારું ઇન્ટરનેટ સરનામું દેખાય છે. ઑફિસ કે ટીમના Claude એકાઉન્ટથી ખોલો તો માલિકને દેખાઈ શકે કે તમે ઍપ ખોલી.']]],
     [['Children', 'બાળકો'], [
       web ? ['The app is made for adults who plan for their family. Parents may add a child’s birthday.', 'આ ઍપ પરિવાર માટે આયોજન કરતા પુખ્ત લોકો માટે છે. માતાપિતા બાળકનો જન્મદિવસ ઉમેરી શકે.']
@@ -54,5 +56,5 @@
       ['The app is given as it is. It may change, stop or lose data, so keep your own copy of important dates. As far as the law allows, we are not responsible for loss that comes from relying on it. Nothing here takes away rights that the law gives you.', 'ઍપ જેવી છે તેવી આપીએ છીએ. તે બદલાઈ, બંધ થઈ કે માહિતી ગુમાવી શકે, એટલે મહત્ત્વની તારીખો અલગ લખી રાખો. કાયદો પરવાનગી આપે ત્યાં સુધી, તેના પર આધાર રાખવાથી થતા નુકસાન માટે અમે જવાબદાર નથી. કાયદાએ આપેલા તમારા હક અહીં ઓછા થતા નથી.']]],
     [['Changes', 'ફેરફાર'], [['We may update these terms. The date on this page shows the latest version.', 'અમે આ શરતો બદલી શકીએ. પેજ પરની તારીખ છેલ્લો ફેરફાર બતાવે છે.']]]
   ];
-  root.LEGAL = L;
-})(window);
+  root.LEGAL = L; if (typeof module !== 'undefined' && module.exports) module.exports = L;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

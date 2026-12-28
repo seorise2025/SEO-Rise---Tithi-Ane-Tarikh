@@ -86,4 +86,35 @@ create or replace function ai_take(u uuid) returns boolean language sql set sear
 create or replace function ai_give_back(u uuid) returns void language sql set search_path = public as $$
   update ai_usage set used = greatest(used - 1, 0) where user_id = u and month = date_trunc('month', now() at time zone 'utc')::date $$;
 revoke all on function ai_limit(uuid), ai_take(uuid), ai_give_back(uuid) from public, anon, authenticated;
+
+-- 6. Messages from the website's contact form. Nobody can read them through the API; the owner reads them in Supabase.
+create table if not exists enquiries (
+  id bigint generated always as identity primary key, at timestamptz not null default now(),
+  name text not null check (char_length(name) between 1 and 80), email text not null check (char_length(email) <= 200 and email ~ '^[^@[:space:]]+@[^@[:space:]]+[.][^@[:space:]]+$'),
+  topic text not null check (topic in ('question','mistake','business','other')), message text not null check (char_length(message) between 5 and 3000),
+  lang text not null check (lang in ('en','gu')), done boolean not null default false);
+create index if not exists enquiries_at on enquiries (at);
+alter table enquiries enable row level security;
+revoke all on enquiries from anon, authenticated;
+-- The only way in. It limits how much can be sent, so the form cannot be used to fill the database.
+create or replace function send_enquiry(name text, email text, topic text, message text, lang text) returns text
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform pg_advisory_xact_lock(7701);
+  if (select count(*) from public.enquiries e where e.at > now() - interval '1 day' and lower(e.email) = lower(trim(send_enquiry.email))) >= 3
+    or (select count(*) from public.enquiries e where e.at > now() - interval '1 day') >= 200 then return 'slow_down'; end if;
+  insert into public.enquiries (name, email, topic, message, lang) values (trim(send_enquiry.name), trim(send_enquiry.email), send_enquiry.topic, trim(send_enquiry.message), send_enquiry.lang);
+  return 'ok';
+end $$;
+revoke all on function send_enquiry(text, text, text, text, text) from public;
+grant execute on function send_enquiry(text, text, text, text, text) to anon, authenticated;
+
+-- 7. A signed in person can delete their own account, and can save at most 300 family dates.
+create or replace function delete_me() returns void language sql security definer set search_path = '' as $$ delete from auth.users where id = auth.uid() $$;
+revoke all on function delete_me() from public, anon;
+grant execute on function delete_me() to authenticated;
+create or replace function family_cap() returns trigger language plpgsql set search_path = '' as $$
+begin if (select count(*) from public.family_dates f where f.user_id = new.user_id and f.id <> new.id) >= 300 then raise exception 'too_many'; end if; return new; end $$;
+drop trigger if exists family_cap on family_dates;
+create trigger family_cap before insert on family_dates for each row execute function family_cap();
 commit;

@@ -1,4 +1,4 @@
-/* Connects the page to an AI and an account. Inside claude.ai it uses the viewer's Claude. On your own site it uses /api. On free static hosting there is no AI and no account. Opened as a file it stays off. */
+/* Connects the page to an AI and an account. Inside claude.ai it uses the viewer's Claude. On your own site it uses /api. On free static hosting there is no AI, and an account only when it is switched on. Opened as a file it stays off. */
 (root => {
   const get = k => { try { return JSON.parse(localStorage.getItem('gp.' + k)); } catch { return null; } }, put = (k, v) => { try { v === null ? localStorage.removeItem('gp.' + k) : localStorage.setItem('gp.' + k, JSON.stringify(v)); } catch { } };
   const fail = code => Object.assign(new Error(code), { code });
@@ -8,14 +8,16 @@
   const auth = async (path, body, token) => { let r; try { r = await fetch(`${conf.auth.url}/auth/v1/${path}`, { method: 'POST', headers: { apikey: conf.auth.key, 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) }); } catch { throw fail('offline'); } if (!r.ok) throw fail(r.status === 429 ? 'slow_down' : r.status >= 500 ? 'server' : 'refused'); return r.status === 204 ? {} : r.json().catch(() => ({})); };
   const token = async () => { if (!ses) throw fail('sign_in'); if ((claims(ses.access_token).exp || 0) * 1000 - Date.now() > 60000) return ses.access_token; renew ||= auth('token?grant_type=refresh_token', { refresh_token: ses.refresh_token }).then(setSes, e => { if (e.code === 'refused') { setSes(null); throw fail('sign_in'); } throw e; }).finally(() => renew = null); await renew; return ses.access_token; };
   const call = async (path, o = {}) => { const t = await token(); let r; try { r = await fetch('/api/' + path, { ...o, headers: { authorization: `Bearer ${t}`, ...(o.body ? { 'content-type': 'application/json' } : {}) } }); } catch (e) { throw e.name === 'AbortError' ? e : fail('offline'); } if (!r.ok) { const c = (await r.json().catch(() => ({}))).error || 'server'; if (r.status === 401) setSes(null); throw fail(c); } return r; };
-  const refresh = async () => { const m = await (await call('me')).json(); B.left = m.left; B.plan = m.plan; };
+  // The static site has no server of its own, so it talks to the database directly. The database lets each person reach only their own rows.
+  const rest = async (path, o = {}) => { const t = await token(); let r; try { r = await fetch(`${conf.auth.url}/rest/v1/${path}`, { ...o, headers: { apikey: conf.auth.key, authorization: `Bearer ${t}`, 'content-type': 'application/json', ...o.headers } }); } catch { throw fail('offline'); } if (!r.ok) { if (r.status === 401) setSes(null); throw fail('server'); } return r; };
+  const refresh = async () => { if (B.kind === 'web') return; const m = await (await call('me')).json(); B.left = m.left; B.plan = m.plan; };
 
   const install = () => { const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'app.webmanifest'; document.head.append(l); if (navigator.serviceWorker && root.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => { }); };
 
   B.ready = (async () => {
     if (root.claude?.use) { sample = await root.claude.use('sample').catch(() => null); B.kind = 'claude'; B.ai = !!sample; return B; }
     if (!/^https?:$/.test(location.protocol)) return B;
-    if (document.documentElement.dataset.host === 'static') { B.kind = 'web'; install(); return B; }
+    if (document.documentElement.dataset.host === 'static') { const h = document.documentElement.dataset; B.kind = 'web'; if (h.db) { conf = { auth: { url: h.db, key: h.key } }; B.accounts = true; const s = get('ses'); if (s) setSes(s); } install(); return B; }
     try { const r = await fetch('/api/config'); if (!r.ok) return B; conf = await r.json(); } catch { return B; }
     B.kind = 'server'; B.ai = !!conf.ai && !!conf.auth; B.accounts = !!conf.auth; if (conf.auth) { const s = get('ses'); if (s) setSes(s); if (ses) refresh().catch(() => { }); }
     install();
@@ -24,10 +26,10 @@
   B.sendCode = email => auth('otp', { email, create_user: true });
   B.verify = async (email, code) => { setSes(await auth('verify', { type: 'email', email, token: code })); if (!ses) throw fail('refused'); await refresh().catch(() => { }); };
   B.signOut = () => { const t = ses?.access_token; if (t) auth('logout', {}, t).catch(() => { }); setSes(null); };
-  B.erase = async () => { await call('me', { method: 'DELETE' }); setSes(null); };
+  B.erase = async () => { if (B.kind === 'web') { await rest('rpc/delete_me', { method: 'POST', body: '{}' }); return setSes(null); } await call('me', { method: 'DELETE' }); setSes(null); };
   B.newChat = () => { chat = null; };
   // the same small shape as the claude.ai store, so the family page works with both
-  B.family = () => ({ doc: id => ({ set: v => call('family/' + id, { method: 'PUT', body: JSON.stringify(v) }), delete: () => call('family/' + id, { method: 'DELETE' }) }), onSnapshot: (ok, no) => { call('family').then(r => r.json()).then(L => ok({ docs: L.map(x => ({ id: x.id, data: () => { const { id, ...v } = x; return v; } })) }), no); } });
+  B.family = () => B.kind === 'web' ? ({ doc: id => ({ set: v => rest('family_dates?on_conflict=user_id,id', { method: 'POST', headers: { prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ user_id: claims(ses.access_token).sub, id, name: v.name, kind: v.kind, day: v.date, at_time: v.time || null }) }), delete: () => rest('family_dates?id=eq.' + encodeURIComponent(id), { method: 'DELETE' }) }), onSnapshot: (ok, no) => { rest('family_dates?select=id,name,kind,day,at_time&order=created_at').then(r => r.json()).then(L => ok({ docs: L.map(x => ({ id: x.id, data: () => ({ name: x.name, kind: x.kind, date: x.day, time: (x.at_time || '').slice(0, 5) }) })) }), no); } }) : ({ doc: id => ({ set: v => call('family/' + id, { method: 'PUT', body: JSON.stringify(v) }), delete: () => call('family/' + id, { method: 'DELETE' }) }), onSnapshot: (ok, no) => { call('family').then(r => r.json()).then(L => ok({ docs: L.map(x => ({ id: x.id, data: () => { const { id, ...v } = x; return v; } })) }), no); } });
 
   B.ask = async ({ question, history, place, lang, onText, onTool, signal }) => {
     if (B.kind === 'claude') {

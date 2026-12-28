@@ -14,7 +14,7 @@ A Gujarati panchang with its own calculation, a Postgres database, sign in and a
 | Privacy and terms | `legal.js` |
 | App | `index.html`, `app.css`, `app.js`, `cloud.js`, `sw.js` (offline), `app.webmanifest`, `icons/` |
 | Server | `server/index.mjs` (site and API), `server/ai.mjs` (Claude) |
-| Search pages | `server/pages.mjs`, `server/export.mjs`, `server/festivals.mjs` (festival text), `pages.css`, `pages.js`, `icons/share.jpg` |
+| Search pages | `server/site.mjs` (home, features, pricing, about, contact), `site.css`, `site.js`, `shots/`, `server/pages.mjs`, `server/export.mjs`, `server/festivals.mjs` (festival text), `pages.css`, `pages.js`, `icons/share.jpg` |
 | Database | `db/schema.sql`, `db/seed.mjs` |
 
 The app launches as a claude.ai artifact. There it needs no server, no database and no API key: each visitor uses their own Claude account for the AI. The server and database are for running it on your own site later.
@@ -68,7 +68,10 @@ The app lives behind `#` links, which search engines read as one page. So the se
 3. Actions, Website, **Run workflow**.
 4. Optional: add `GOOGLE_SITE_VERIFICATION` and `BING_SITE_VERIFICATION` under Settings, Secrets and variables, Actions, Variables.
 
-There is no AI, sign in or database there. Family dates stay on the visitor's device. GitHub pauses timed runs after 60 days without a change to the repository. If that happens, open Actions, Website and turn it on again. Until then, "today" pages show a note that they are from another day.
+The website is at `/` and the app is at `/app`. There is no AI there. The contact form saves to the `enquiries` table in Supabase: read it in Table Editor and tick `done` when you have replied.
+
+Sign in is built but off, so family dates stay on the visitor's device. To switch it on, first connect your own SMTP server in Supabase, because its built-in email only reaches your own team. Then add the repository variable `ACCOUNTS` with the value `on` and run the workflow.
+ GitHub pauses timed runs after 60 days without a change to the repository. If that happens, open Actions, Website and turn it on again. Until then, "today" pages show a note that they are from another day.
 
 ## Tests
 

@@ -42,11 +42,12 @@ jobs:
           node-version: 22
           package-manager-cache: false
       - if: steps.site.outputs.url
-        run: node --test server/export.test.mjs
+        run: node --test server/engine.test.mjs server/export.test.mjs
       - if: steps.site.outputs.url
         run: node server/export.mjs site
         env:
           SITE_URL: ${{ steps.site.outputs.url }}
+          ACCOUNTS: ${{ vars.ACCOUNTS }}
           GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
           BING_SITE_VERIFICATION: ${{ vars.BING_SITE_VERIFICATION }}
       - if: steps.site.outputs.url
