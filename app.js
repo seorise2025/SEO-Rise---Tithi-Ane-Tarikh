@@ -547,10 +547,10 @@ const l = [[d.sr - DAY / 2, '#04061a', '#1d1547'], [d.sr - 80 * MIN, '#070a26', 
       <h2 style="margin-top:32px">${T('Your data', 'તમારી માહિતી')}</h2><p class="lead">${T('We do not sell it and we show no ads.', 'અમે તેને વેચતા નથી અને જાહેરાત બતાવતા નથી.')} <a href="#privacy">${T('Read the privacy policy', 'ગોપનીયતા નીતિ વાંચો')}</a></p></div></section>`;
   }
   function vLegal(k) {
-    const srv = Backend.kind === 'server', priv = k === 'privacy', who = LEGAL.owner || LEGAL.email ? `${esc(LEGAL.owner || '')}${LEGAL.email ? `<br><a href="mailto:${esc(LEGAL.email)}">${esc(LEGAL.email)}</a>` : ''}` : T('The owner’s name and email will be added here before launch.', 'લૉન્ચ પહેલાં માલિકનું નામ અને ઇમેઇલ અહીં ઉમેરાશે.');
+    const srv = Backend.kind === 'server', web = Backend.kind === 'web', priv = k === 'privacy', who = LEGAL.owner || LEGAL.email ? `${esc(LEGAL.owner || '')}${LEGAL.email ? `<br><a href="mailto:${esc(LEGAL.email)}">${esc(LEGAL.email)}</a>` : ''}` : T('The owner’s name and email will be added here before launch.', 'લૉન્ચ પહેલાં માલિકનું નામ અને ઇમેઇલ અહીં ઉમેરાશે.');
     return `<section class="band legal"><div class="wrap"><h1 class="pg">${priv ? T('Privacy policy', 'ગોપનીયતા નીતિ') : T('Terms of use', 'વાપરવાની શરતો')}</h1><p class="soft">${T('Last updated', 'છેલ્લો ફેરફાર')}: ${t(LEGAL.date)}</p>
-      ${LEGAL[k](srv).map(([h, ps]) => `<h2>${t(h)}</h2>${ps.map(x => `<p>${t(x)}</p>`).join('')}`).join('')}
-      ${priv ? `<p><a href="https://www.anthropic.com/legal/privacy" target="_blank" rel="noopener">${T('Anthropic’s privacy policy', 'Anthropicની ગોપનીયતા નીતિ')}</a></p>` : ''}
+      ${LEGAL[k](srv, web).map(([h, ps]) => `<h2>${t(h)}</h2>${ps.map(x => `<p>${t(x)}</p>`).join('')}`).join('')}
+      ${priv ? `<p><a href="${web ? 'https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement' : 'https://www.anthropic.com/legal/privacy'}" target="_blank" rel="noopener">${web ? T('GitHub’s privacy policy', 'GitHubની ગોપનીયતા નીતિ') : T('Anthropic’s privacy policy', 'Anthropicની ગોપનીયતા નીતિ')}</a></p>` : ''}
       <h3>${T('Contact', 'સંપર્ક')}</h3><p>${who}</p>
       ${priv ? `<details class="wipe"><summary>${T('Delete my data', 'મારી માહિતી કાઢી નાખો')}</summary><p>${T('This removes your family list, city and settings. It cannot be undone.', 'તમારી પરિવારની યાદી, શહેર અને સેટિંગ નીકળી જશે. પાછું લાવી શકાશે નહીં.')}</p><button class="btn main" data-a="wipe">${T('Delete everything', 'બધું કાઢી નાખો')}</button></details>` : ''}
       <p><a href="#${priv ? 'terms' : 'privacy'}">${priv ? T('Terms of use', 'વાપરવાની શરતો') : T('Privacy policy', 'ગોપનીયતા નીતિ')}</a></p></div></section>`;

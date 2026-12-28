@@ -1,0 +1,68 @@
+# Builds the free website and puts it on GitHub Pages.
+# It does nothing until Pages is turned on: Settings, Pages, Source: GitHub Actions.
+name: Website
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    # Just after midnight in London, New York (summer and winter), India, Dubai and London (summer)
+    - cron: '33 0,4,5,18,20,23 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: website
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      url: ${{ steps.site.outputs.url }}
+    steps:
+      - id: site
+        name: Find the site address
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          if url=$(gh api "repos/$REPO/pages" --jq .html_url 2>err.txt); then
+            echo "url=${url/#http:/https:}" >> "$GITHUB_OUTPUT"
+          elif grep -q 'HTTP 404' err.txt; then
+            echo '::notice::GitHub Pages is off. Turn it on in Settings, Pages, Source: GitHub Actions.'
+          else
+            cat err.txt; exit 1
+          fi
+      - if: steps.site.outputs.url
+        uses: actions/checkout@v7
+      - if: steps.site.outputs.url
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - if: steps.site.outputs.url
+        run: node --test server/export.test.mjs
+      - if: steps.site.outputs.url
+        run: node server/export.mjs site
+        env:
+          SITE_URL: ${{ steps.site.outputs.url }}
+          GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
+          BING_SITE_VERIFICATION: ${{ vars.BING_SITE_VERIFICATION }}
+      - if: steps.site.outputs.url
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+  deploy:
+    needs: build
+    if: needs.build.outputs.url
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.go.outputs.page_url }}
+    steps:
+      - id: go
+        uses: actions/deploy-pages@v5

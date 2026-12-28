@@ -3,6 +3,8 @@ import { createRequire } from 'node:module';
 import { FEST } from './festivals.mjs';
 const req = createRequire(import.meta.url), P = req('../engine.js'), D = req('../data.js'), F = req('../festivals.js'), S = req('../sources.js');
 const { MIN, DAY } = P;
+// Files of the app that are safe to serve. Nothing else is.
+export const FILES = new Set(['index.html', 'app.css', 'app.js', 'work.js', 'engine.js', 'data.js', 'festivals.js', 'sources.js', 'tools.js', 'legal.js', 'kundli.js', 'cloud.js', 'sw.js', 'astronomy.browser.min.js', 'app.webmanifest', 'icons/192.png', 'icons/512.png', 'icons/share.jpg', 'icons/512-full.png', 'icons/180.png', 'icons/logo.svg', 'pages.css', 'pages.js']);
 export const REV = '2026-12-28', FIRST = 2026; // date the page text was last changed, and the first year with pages
 
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), pad = n => String(n).padStart(2, '0');
@@ -109,7 +111,7 @@ function chogCity(X, now, c, tomorrow) {
     title: tomorrow ? T(`Choghadiya Tomorrow, ${X.date(dn, false)} | Kal na Choghadiya`, `આવતીકાલના ચોઘડિયા: ${X.date(dn, false)} | ગુજરાતી`) : T(`Aaj na Choghadiya ${n}, ${X.date(dn, false)} | Rahu Kaal`, `આજના ચોઘડિયા ${n}: ${X.date(dn, false)} | રાહુ કાળ`),
     h1: tomorrow ? T('Choghadiya tomorrow (kal na choghadiya)', 'આવતીકાલના ચોઘડિયા') : T(`Choghadiya today in ${n}`, `${n}ના આજના ચોઘડિયા`),
     desc: T(`${n} choghadiya ${word[0]}, ${day}. Sunrise ${am}, sunset ${pm}, Rahu Kaal ${X.span(d.rahu[0], d.rahu[1], tz)}. All day and night slots with timings.`, `${n}: ${word[1]} ચોઘડિયા, ${day}. સૂર્યોદય ${am}, સૂર્યાસ્ત ${pm}, રાહુ કાળ ${X.span(d.rahu[0], d.rahu[1], tz)}. દિવસ અને રાતના બધા સમય.`),
-    answer: T(`In ${n} on ${day}, the good day choghadiya are ${good.map(x => `<b>${x}</b>`).join(', ') || 'none'}. Rahu Kaal is ${X.span(d.rahu[0], d.rahu[1], tz)}. The day parts start at sunrise, ${am}, and the night parts at sunset, ${pm}.`, `${n}માં ${day}ના રોજ દિવસનાં સારાં ચોઘડિયાં: ${good.map(x => `<b>${x}</b>`).join(', ') || 'નથી'}. રાહુ કાળ ${X.span(d.rahu[0], d.rahu[1], tz)}. દિવસના ચોઘડિયા સૂર્યોદય ${am} અને રાતના સૂર્યાસ્ત ${pm} વાગ્યે શરૂ થાય છે.`),
+    answer: T(`In ${n} on ${day}, the good daytime choghadiya are ${good.map(x => `<b>${x}</b>`).join(', ') || 'none'}. Rahu Kaal is ${X.span(d.rahu[0], d.rahu[1], tz)}. The day parts start at sunrise, ${am}, and the night parts at sunset, ${pm}.`, `${n}માં ${day}ના રોજ દિવસનાં સારાં ચોઘડિયાં: ${good.map(x => `<b>${x}</b>`).join(', ') || 'નથી'}. રાહુ કાળ ${X.span(d.rahu[0], d.rahu[1], tz)}. દિવસના ચોઘડિયા સૂર્યોદય ${am} અને રાતના સૂર્યાસ્ત ${pm} વાગ્યે શરૂ થાય છે.`),
     body: `<div class="pair">${chogTables(X, d, c)}</div><section><h2>${T(`Times to avoid in ${n}`, `${n}માં ટાળવાના સમય`)}</h2>${X.table(day, [T('Name', 'નામ'), T('Time', 'સમય'), T('Meaning', 'અર્થ')], [['rahu', d.rahu], ['yama', d.yama], ['gulik', d.gulik]].map(([k, w]) => [T(D.times[k][0], D.times[k][1]), X.span(w[0], w[1], tz), T(D.times[k][2], D.times[k][3])]))}</section>`
       + `<section><h2>${T(`Next 7 days in ${n}`, `${n}: આગળના 7 દિવસ`)}</h2>${X.table(T('Sunrise, Rahu Kaal and first good choghadiya', 'સૂર્યોદય, રાહુ કાળ અને પહેલું સારું ચોઘડિયું'), [T('Date', 'તારીખ'), T('Tithi', 'તિથિ'), T('Sunrise', 'સૂર્યોદય'), T('Rahu Kaal', 'રાહુ કાળ'), T('First good slot', 'પહેલું સારું')], week.map(k => { const w = p.day(k); return [X.short(k), X.tith(w.ti), X.time(w.sr, tz), X.span(w.rahu[0], w.rahu[1], tz), goodDay(X, w, tz)[0] || T('none', 'નથી')]; }))}</section>`
       + `<section><h2>${T(`Why the times in ${n} are different`, `${n}ના સમય જુદા કેમ છે`)}</h2><p>${why}</p></section>`
@@ -270,7 +272,7 @@ const ICONS = '<link rel="icon" href="/icons/logo.svg" type="image/svg+xml"><lin
 /** One page. Returns null when there is no such address. */
 export function page(path, base, now = Date.now()) {
   const g = path === '/gu' || path.startsWith('/gu/'), key = path.slice(g ? 4 : 1), r = table(now).get(key); if (!r) return null;
-  const X = kit(g), { T } = X, v = build(X, key, now), url = base + link(key, g), ok = g ? r.gu : r.en, both = r.en && r.gu, dn = P.dnOf(now, HOME.tz), day = X.iso(dn), upd = r.daily || /^festivals|^guide/.test(key) ? day : REV, desc = plain(v.desc);
+  const X = kit(g), { T } = X, v = build(X, key, now), url = base + link(key, g), ok = g ? r.gu : r.en, both = r.en && r.gu, dn = P.dnOf(now, HOME.tz), day = X.iso(dn), upd = r.daily || /^festivals|^guide/.test(key) ? day : REV, desc = plain(v.desc), tz = (key.startsWith('choghadiya/') && CITY.get(key.slice(11)) || HOME).tz;
   const crumbs = [[T('Home', 'હોમ'), '/'], ...(key === 'guide' ? [] : [v.up ? [v.up[1], link(v.up[0], g)] : [T('All pages', 'બધાં પેજ'), link('guide', g)]]), [plain(v.crumb), link(key, g)]];
   const graph = { '@context': 'https://schema.org', '@graph': [ORG(base), SITE(base), { '@type': 'WebPage', '@id': url + '#page', url, name: plain(v.h1), headline: v.title, description: desc, inLanguage: g ? 'gu' : 'en', isPartOf: { '@id': base + '/#site' }, publisher: { '@id': base + '/#org' }, dateModified: upd, primaryImageOfPage: base + '/icons/share.jpg', breadcrumb: { '@id': url + '#crumbs' }, speakable: { '@type': 'SpeakableSpecification', cssSelector: ['h1', '.answer'] } }, { '@type': 'BreadcrumbList', '@id': url + '#crumbs', itemListElement: crumbs.map(([n, u], i) => ({ '@type': 'ListItem', position: i + 1, name: n, item: base + u })) }, ...(X.qa ? [FAQ(url, X.qa)] : [])] };
   const alt = both ? `<link rel="alternate" hreflang="en" href="${base + link(key, false)}"><link rel="alternate" hreflang="gu" href="${base + link(key, true)}"><link rel="alternate" hreflang="x-default" href="${base + link(key, false)}">` : '', y = focus(now), top = ['tithi-today', 'choghadiya', `gujarati-calendar/${y}`, 'festivals', `marriage-muhurat/${y}`];
@@ -279,7 +281,7 @@ export function page(path, base, now = Date.now()) {
 <meta name="robots" content="${ok ? 'index,follow,max-snippet:-1,max-image-preview:large' : 'noindex,follow'}"><link rel="canonical" href="${url}">${ok ? alt : ''}${ICONS}<link rel="stylesheet" href="/pages.css">
 ${social(base, v.title, desc, url, g)}${ld(graph)}<script src="/pages.js" defer></script></head><body>
 <header class="top"><a class="brand" href="/"><img src="/icons/logo.svg" width="30" height="30" alt="">${T('Tithi ane Tarikh', 'તિથિ અને તારીખ')}</a><a class="lang" lang="${g ? 'en' : 'gu'}" hreflang="${g ? 'en' : 'gu'}" href="${link(key, !g)}">${g ? 'English' : 'ગુજરાતી'}</a><nav aria-label="${T('Main', 'મુખ્ય')}">${top.map(k => X.A(k, NAME(X, k, now))).join('')}</nav></header>
-<main><nav class="crumbs" aria-label="${T('You are here', 'તમે અહીં છો')}">${crumbs.slice(0, -1).map(([n, u]) => `<a href="${u}">${esc(n)}</a>`).join(' › ')} › <span aria-current="page">${v.crumb}</span></nav>
+<main${r.daily ? ` data-day="${X.iso(P.dnOf(now, tz))}" data-tz="${tz}"` : ''}><nav class="crumbs" aria-label="${T('You are here', 'તમે અહીં છો')}">${crumbs.slice(0, -1).map(([n, u]) => `<a href="${u}">${esc(n)}</a>`).join(' › ')} › <span aria-current="page">${v.crumb}</span></nav>
 <h1>${v.h1}</h1><p class="answer">${v.answer}</p><p class="by">${T('Updated', 'અપડેટ')} <time datetime="${upd}">${X.date(P.toDn(...upd.split('-').map(Number)), false)}</time>. ${T('Worked out by SEO Rise from the real Sun and Moon.', 'સૂર્ય અને ચંદ્રના સાચા સ્થાન પરથી SEO Riseની ગણતરી.')} ${key === 'how-it-works' ? '' : X.A('how-it-works', T('See how', 'કેવી રીતે'))}</p>
 <p class="act"><a class="btn" href="/">${T('Open the app for your city', 'તમારા શહેર માટે ઍપ ખોલો')}</a>${v.print ? `<button class="btn alt" type="button" data-print hidden>${T('Print or save as PDF', 'છાપો અથવા PDF સાચવો')}</button>` : ''}</p>
 ${v.body}
@@ -287,6 +289,8 @@ ${v.body}
 <footer><p>© ${P.fromDn(dn).y} SEO Rise. ${T('Panchangs and sampradays can differ by a day. For weddings, vastu, janoi and Shradh, please confirm with your pandit.', 'પંચાંગ અને સંપ્રદાય પ્રમાણે એક દિવસનો ફેર હોઈ શકે. લગ્ન, વાસ્તુ, જનોઈ અને શ્રાદ્ધ માટે ગોર મહારાજને પૂછો.')}</p><p>${X.A('guide', T('All pages', 'બધાં પેજ'))} ${X.A('how-it-works', T('How it works', 'ગણતરી અને સ્ત્રોત'))} <a href="/#privacy">${T('Privacy', 'ગોપનીયતા')}</a> <a href="/#terms">${T('Terms', 'શરતો')}</a></p><p>${T('Created with love and devotion by <a href="https://seorise.io">SEO Rise</a>', '<a href="https://seorise.io">SEO Rise</a> દ્વારા પ્રેમ અને ભક્તિથી બનાવેલ')}</p></footer></body></html>`;
 }
 
+/** Every short address and where it goes, for hosts that cannot redirect. */
+export const shorts = (now = Date.now()) => ['/gu', ...['', '/gu'].flatMap(g => ['gujarati-calendar', ...LISTS, ...MUH.map(m => m.key)].map(k => `${g}/${k}`))].map(p => [p.slice(1), moved(p, now)[1]]);
 /** Short addresses go to the year people want now. */
 export function moved(path, now = Date.now()) {
   if (path.length > 1 && path.endsWith('/')) { const p = path.replace(/\/+$/, ''); return p && !p.startsWith('//') ? [301, p] : null; }

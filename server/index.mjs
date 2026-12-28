@@ -6,11 +6,10 @@ import { brotliCompressSync, gzipSync, constants as Z } from 'node:zlib';
 import pg from 'pg';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { answer, makeClient, MODEL, Anthropic } from './ai.mjs';
-import { page, moved, home, sitemap, robots, llms, missing } from './pages.mjs';
+import { FILES, page, moved, home, sitemap, robots, llms, missing } from './pages.mjs';
 
 pg.types.setTypeParser(1082, x => x); // keep dates as text, so no time zone can move them
 const TYPES = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', webmanifest: 'application/manifest+json', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml', xml: 'application/xml; charset=utf-8', txt: 'text/plain; charset=utf-8' };
-const FILES = new Set(['index.html', 'app.css', 'app.js', 'work.js', 'engine.js', 'data.js', 'festivals.js', 'sources.js', 'tools.js', 'legal.js', 'kundli.js', 'cloud.js', 'sw.js', 'astronomy.browser.min.js', 'app.webmanifest', 'icons/192.png', 'icons/512.png', 'icons/share.jpg', 'icons/512-full.png', 'icons/180.png', 'icons/logo.svg', 'pages.css', 'pages.js']);
 const BASE = 'https://site.invalid'; // stands in for the real address while a page sits in the cache
 class Oops extends Error { constructor(status, code) { super(code); this.status = status; } }
 

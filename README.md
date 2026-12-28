@@ -14,7 +14,7 @@ A Gujarati panchang with its own calculation, a Postgres database, sign in and a
 | Privacy and terms | `legal.js` |
 | App | `index.html`, `app.css`, `app.js`, `cloud.js`, `sw.js` (offline), `app.webmanifest`, `icons/` |
 | Server | `server/index.mjs` (site and API), `server/ai.mjs` (Claude) |
-| Search pages | `server/pages.mjs`, `server/festivals.mjs` (festival text), `pages.css`, `pages.js`, `icons/share.jpg` |
+| Search pages | `server/pages.mjs`, `server/export.mjs`, `server/festivals.mjs` (festival text), `pages.css`, `pages.js`, `icons/share.jpg` |
 | Database | `db/schema.sql`, `db/seed.mjs` |
 
 The app launches as a claude.ai artifact. There it needs no server, no database and no API key: each visitor uses their own Claude account for the AI. The server and database are for running it on your own site later.
@@ -58,6 +58,17 @@ The app lives behind `#` links, which search engines read as one page. So the se
 - About 180 pages ask to be indexed. The rest work but say `noindex`. Add more in small batches, by adding cities to `EN` and `GU` in `server/pages.mjs`, once the first ones get visits.
 - From November the pages move on to the next year by themselves.
 - Change `REV` in `server/pages.mjs` when you change page text. It is the date shown on pages that do not change daily.
+
+## Free website on GitHub Pages
+
+`server/export.mjs` writes the app and all search pages as plain files. `.github/workflows/website.yml` builds them on each push to `main` and six times a day, soon after midnight in India, Dubai, the UK and the US east coast. It does nothing while Pages is off.
+
+1. Settings, Pages, Source: **GitHub Actions**.
+2. Optional: set your own domain on the same page before you tell search engines. On a `github.io` folder address, `robots.txt` and `llms.txt` are not at the root, so crawlers do not read them.
+3. Actions, Website, **Run workflow**.
+4. Optional: add `GOOGLE_SITE_VERIFICATION` and `BING_SITE_VERIFICATION` under Settings, Secrets and variables, Actions, Variables.
+
+There is no AI, sign in or database there. Family dates stay on the visitor's device. GitHub pauses timed runs after 60 days without a change to the repository. If that happens, open Actions, Website and turn it on again. Until then, "today" pages show a note that they are from another day.
 
 ## Tests
 

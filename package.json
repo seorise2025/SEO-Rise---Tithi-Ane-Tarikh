@@ -9,7 +9,8 @@
     "start": "node server/index.mjs",
     "db:schema": "node db/apply.mjs",
     "db:seed": "node db/seed.mjs",
-    "test": "node --test server/test.mjs"
+    "test": "node --test server/test.mjs server/export.test.mjs",
+    "site": "node server/export.mjs site"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",

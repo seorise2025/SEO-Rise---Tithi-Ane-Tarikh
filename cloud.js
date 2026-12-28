@@ -1,4 +1,4 @@
-/* Connects the page to an AI and an account. Inside claude.ai it uses the viewer's Claude. On your own site it uses /api. Opened as a file it stays off. */
+/* Connects the page to an AI and an account. Inside claude.ai it uses the viewer's Claude. On your own site it uses /api. On free static hosting there is no AI and no account. Opened as a file it stays off. */
 (root => {
   const get = k => { try { return JSON.parse(localStorage.getItem('gp.' + k)); } catch { return null; } }, put = (k, v) => { try { v === null ? localStorage.removeItem('gp.' + k) : localStorage.setItem('gp.' + k, JSON.stringify(v)); } catch { } };
   const fail = code => Object.assign(new Error(code), { code });
@@ -10,12 +10,15 @@
   const call = async (path, o = {}) => { const t = await token(); let r; try { r = await fetch('/api/' + path, { ...o, headers: { authorization: `Bearer ${t}`, ...(o.body ? { 'content-type': 'application/json' } : {}) } }); } catch (e) { throw e.name === 'AbortError' ? e : fail('offline'); } if (!r.ok) { const c = (await r.json().catch(() => ({}))).error || 'server'; if (r.status === 401) setSes(null); throw fail(c); } return r; };
   const refresh = async () => { const m = await (await call('me')).json(); B.left = m.left; B.plan = m.plan; };
 
+  const install = () => { const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'app.webmanifest'; document.head.append(l); if (navigator.serviceWorker && root.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => { }); };
+
   B.ready = (async () => {
     if (root.claude?.use) { sample = await root.claude.use('sample').catch(() => null); B.kind = 'claude'; B.ai = !!sample; return B; }
     if (!/^https?:$/.test(location.protocol)) return B;
+    if (document.documentElement.dataset.host === 'static') { B.kind = 'web'; install(); return B; }
     try { const r = await fetch('/api/config'); if (!r.ok) return B; conf = await r.json(); } catch { return B; }
     B.kind = 'server'; B.ai = !!conf.ai && !!conf.auth; B.accounts = !!conf.auth; if (conf.auth) { const s = get('ses'); if (s) setSes(s); if (ses) refresh().catch(() => { }); }
-    const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'app.webmanifest'; document.head.append(l); if (navigator.serviceWorker && root.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => { });
+    install();
     return B;
   })();
   B.sendCode = email => auth('otp', { email, create_user: true });
