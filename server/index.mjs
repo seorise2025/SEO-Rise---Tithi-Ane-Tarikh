@@ -14,7 +14,7 @@ const FILES = new Set(['index.html', 'app.css', 'app.js', 'work.js', 'engine.js'
 const BASE = 'https://site.invalid'; // stands in for the real address while a page sits in the cache
 class Oops extends Error { constructor(status, code) { super(code); this.status = status; } }
 
-export function app({ pool, ai = null, keys, auth = {}, dailyLimit = 500, site = '', verify = {} }) {
+export function app({ pool, ai = null, keys, auth = {}, dailyLimit = 500, site = '', verify = {}, dbKind = 'unknown' }) {
   const authHost = auth.url ? new URL(auth.url).origin : '';
   const HEAD = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'x-frame-options': 'DENY', 'strict-transport-security': 'max-age=31536000',
     'content-security-policy': `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' ${authHost} https://fonts.googleapis.com https://fonts.gstatic.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'` };
@@ -97,7 +97,10 @@ export function app({ pool, ai = null, keys, auth = {}, dailyLimit = 500, site =
   return createServer(async (req, res) => {
     try {
       const path = new URL(req.url, 'http://x').pathname;
-      if (path === '/healthz') { await pool.query('select 1'); return json(res, 200, { ok: true }); }
+      if (path === '/healthz') {
+        try { await pool.query('select 1'); return json(res, 200, { ok: true }); }
+        catch (e) { console.error('db', e.message); return json(res, 503, { ok: false, database: e.code || (/timeout/i.test(e.message) ? 'timeout' : 'error'), address: dbKind }); } // says what is wrong, never the address itself
+      }
       if (path.startsWith('/api/')) return await api(req, res, path);
       if (!['GET', 'HEAD'].includes(req.method)) throw new Oops(404, 'not_found');
       return await read(req, res, path);
@@ -107,7 +110,7 @@ export function app({ pool, ai = null, keys, auth = {}, dailyLimit = 500, site =
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const E = process.env; if (!E.DATABASE_URL) throw Error('Set DATABASE_URL first. See .env.example.');
-  const url = (E.SUPABASE_URL || '').replace(/\/$/, ''), pool = new pg.Pool({ connectionString: E.DATABASE_URL, max: 10 }); pool.on('error', e => console.error('db', e.message));
-  const s = app({ pool, ai: makeClient(), keys: url ? createRemoteJWKSet(new URL(`${url}/auth/v1/.well-known/jwks.json`)) : null, auth: { url, anon: E.SUPABASE_ANON_KEY }, dailyLimit: +E.AI_DAILY_LIMIT || 500, site: E.SITE_URL ? new URL(E.SITE_URL).origin : '', verify: { google: E.GOOGLE_SITE_VERIFICATION, bing: E.BING_SITE_VERIFICATION } });
+  const url = (E.SUPABASE_URL || '').replace(/\/$/, ''), pool = new pg.Pool({ connectionString: E.DATABASE_URL, max: 10, connectionTimeoutMillis: 8000 }), dbKind = /@db\.[a-z0-9]+\.supabase\.co/.test(E.DATABASE_URL) ? 'direct' : /pooler\.supabase\.com:6543/.test(E.DATABASE_URL) ? 'transaction pooler' : /pooler\.supabase\.com/.test(E.DATABASE_URL) ? 'session pooler' : 'other'; pool.on('error', e => console.error('db', e.message));
+  const s = app({ pool, ai: makeClient(), keys: url ? createRemoteJWKSet(new URL(`${url}/auth/v1/.well-known/jwks.json`)) : null, auth: { url, anon: E.SUPABASE_ANON_KEY }, dailyLimit: +E.AI_DAILY_LIMIT || 500, site: E.SITE_URL ? new URL(E.SITE_URL).origin : '', verify: { google: E.GOOGLE_SITE_VERIFICATION, bing: E.BING_SITE_VERIFICATION }, dbKind });
   s.listen(+E.PORT || 8080, () => console.log(`Listening on ${+E.PORT || 8080}`)); process.on('SIGTERM', () => s.close(() => pool.end()));
 }
