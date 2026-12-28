@@ -26,6 +26,21 @@ const dada = { name: 'Dada', kind: 'shradh', date: '1999-03-04', time: '06:15' }
 test.after(async () => { srv.close(); fake.close(); fake.closeAllConnections(); await pool.end(); });
 
 test('pages are served and private files are not', async () => { assert.equal((await go('/')).status, 200); for (const f of ['/.env', '/server/index.mjs', '/package.json', '/db/schema.sql', '/../.env']) assert.equal((await go(f)).status, 404, f); });
+test('every address in the sitemap opens, points to itself, and is unique', async () => {
+  const xml = await (await fetch(base + '/sitemap.xml')).text(), urls = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(m => m[1]), titles = new Set(), links = new Set(); assert.ok(urls.length > 150 && urls.length < 500);
+  for (const u of urls) { const r = await fetch(u), h = await r.text(); assert.equal(r.status, 200, u); assert.ok(h.includes(`<link rel="canonical" href="${u}">`), u); assert.ok(!/noindex|undefined|NaN|\[object/.test(h.replace(/<script[^]*?<\/script>/g, '')), u);
+    const t = /<title>(.*?)<\/title>/.exec(h)[1]; assert.ok(!titles.has(t), t); titles.add(t); for (const m of h.matchAll(/application\/ld\+json">(.*?)<\/script>/gs)) JSON.parse(m[1]); for (const m of h.matchAll(/hreflang="(?:en|gu)" href="(http[^"]+)"/g)) assert.ok(urls.includes(m[1]), m[1]); for (const m of h.matchAll(/href="(\/[^"#]*)"/g)) links.add(m[1]); }
+  for (const l of links) assert.equal((await fetch(base + l)).status, 200, l);
+});
+test('the pages give the same dates as the app', async () => {
+  const { createRequire } = await import('node:module'), q = createRequire(import.meta.url), P = q('../engine.js'), F = q('../festivals.js'), p = P.place(place);
+  for (const [k, id] of [['diwali', 'diwali'], ['holi', 'holi'], ['raksha-bandhan', 'raksha'], ['navratri', 'navratri']]) { const h = await (await fetch(`${base}/festivals/${k}`)).text(), y = +/<h1>.*? (\d{4}):/.exec(h)[1], d = P.fromDn(F.list(p, y).find(x => x.id === id).dn); assert.match(h, new RegExp(`<h1>[^]*?class="answer"><b>[^<]*, ${d.d} [A-Z][a-z]+ ${d.y}</b>`)); }
+  for (let i = 0; i < 7; i++) { const dn = P.toDn(2027, 6, 6) + i, s = p.sun(dn), n = [8, 2, 7, 5, 6, 4, 3][s.w]; assert.ok(Math.abs(p.day(dn).rahu[0] - (s.sr + (n - 1) * s.D / 8)) < 1000); }
+});
+test('short, old and wrong addresses are handled', async () => {
+  const g = (p, o) => fetch(base + p, { redirect: 'manual', ...o }); let r = await g('/ekadashi'); assert.equal(r.status, 302); assert.match(r.headers.get('location'), /^\/ekadashi\/\d{4}$/); r = await g('/festivals/'); assert.equal(r.status, 301); assert.equal(r.headers.get('location'), '/festivals'); r = await g('//evil.test/'); assert.ok(!/evil/.test(r.headers.get('location') || ''));
+  r = await g('/nothing-here'); assert.equal(r.status, 404); assert.match(await r.text(), /noindex/); assert.match(await (await g('/choghadiya/patan')).text(), /noindex,follow/); r = await g('/festivals'); assert.equal((await g('/festivals', { headers: { 'if-none-match': r.headers.get('etag') } })).status, 304); assert.match(await (await g('/robots.txt')).text(), /Disallow: \/api\//);
+});
 test('no token, a bad token and an old token are refused', async () => { assert.equal((await go('/api/me')).status, 401); assert.equal((await fetch(base + '/api/me', { headers: { authorization: 'Bearer x.y.z' } })).status, 401); assert.equal((await fetch(base + '/api/me', { headers: { authorization: `Bearer ${await jwt(A, '-1h')}` } })).status, 401); });
 test('family dates save, load with the same day, and stay private', async () => {
   assert.equal((await go('/api/family/p1', A, put(dada))).status, 200); assert.deepEqual(await (await go('/api/family', A)).json(), [{ id: 'p1', ...dada }]); assert.deepEqual(await (await go('/api/family', B)).json(), []);

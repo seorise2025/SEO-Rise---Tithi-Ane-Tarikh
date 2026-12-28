@@ -80,19 +80,22 @@ if (![].at) Object.defineProperty(Array.prototype, 'at', { value(i) { i = Math.t
   }
 
   /* ---------- one place, many years ---------- */
+  // Tithi, nakshatra, yog and months are the same moment everywhere, so all places share them
+  const ctxs = new Map();
   function place(loc) {
-    const ctxs = {}, dayC = {}, fest = {}, bad = {}, plan = {};
+    const dayC = {}, fest = {}, bad = {}, plan = {};
     const at = (list, t) => { let a = 0, b = list.length - 1; while (a < b) { const m = (a + b + 1) >> 1; if (list[m].s <= t) a = m; else b = m - 1; } return list[a]; };
     const within = (list, a, b) => { const o = []; for (let k = list.indexOf(at(list, a)); k < list.length && list[k].s < b; k++) if (list[k].e > a) o.push(list[k]); return o; };
 
     function ctx(y) {
-      if (ctxs[y]) return ctxs[y];
+      if (ctxs.has(y)) return ctxs.get(y);
       const t0 = Date.UTC(y - 1, 10, 20), t1 = Date.UTC(y + 1, 1, 10), c = { y };
       c.tithi = segs('tithi', t0, t1); c.nak = segs('nak', t0, t1); c.yoga = segs('yoga', t0, t1);
       // lunar months, Amanta. A month with no Sankranti is Adhik.
       const nm = c.tithi.filter(x => x.i === 0).map(x => x.s); nm.unshift(solve(F.tithi.f, 0, nm[0] - 29.53 * DAY, 12.19)); nm.push(solve(F.tithi.f, 0, nm[nm.length - 1] + 29.53 * DAY, 12.19));
       c.months = nm.slice(0, -1).map((s, k) => { const a = Math.floor(sunS(s) / 30), b = Math.floor(sunS(nm[k + 1]) / 30); return { s, e: nm[k + 1], m: (a + 1) % 12, adhik: a === b }; });
-      return ctxs[y] = c;
+      if (ctxs.size > 40) ctxs.delete(ctxs.keys().next().value);
+      ctxs.set(y, c); return c;
     }
     const ctxDn = dn => ctx(fromDn(dn).y);
 

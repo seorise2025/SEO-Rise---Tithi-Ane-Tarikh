@@ -13,7 +13,8 @@ A Gujarati panchang with its own calculation, a Postgres database, sign in and a
 | Slow sums off the screen thread | `work.js` |
 | Privacy and terms | `legal.js` |
 | App | `index.html`, `app.css`, `app.js`, `cloud.js`, `sw.js` (offline), `app.webmanifest`, `icons/` |
-| Server | `server/index.mjs` (pages and API), `server/ai.mjs` (Claude) |
+| Server | `server/index.mjs` (site and API), `server/ai.mjs` (Claude) |
+| Search pages | `server/pages.mjs`, `server/festivals.mjs` (festival text), `pages.css`, `pages.js`, `icons/share.jpg` |
 | Database | `db/schema.sql`, `db/seed.mjs` |
 
 The app launches as a claude.ai artifact. There it needs no server, no database and no API key: each visitor uses their own Claude account for the AI. The server and database are for running it on your own site later.
@@ -46,6 +47,17 @@ The owner and contact email are in `legal.js`. They show on the privacy and term
 One year for all 65 cities takes about 50 MB. The app does not need these rows to show dates, only `/api/day` reads them.
 
 Run the seed again each year, and after any change to a rule. It replaces the years it is given.
+
+## Search pages
+
+The app lives behind `#` links, which search engines read as one page. So the server also makes plain HTML pages in English and, under `/gu`, in Gujarati. They use the same engine as the app, so a date cannot differ.
+
+- `/guide` lists them all. `/sitemap.xml`, `/robots.txt` and `/llms.txt` are made by the server.
+- Set `SITE_URL` to your public address. Without it, the address in the request is used.
+- Verify the site in Google Search Console and Bing Webmaster Tools (`GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION`), then send both the sitemap.
+- About 180 pages ask to be indexed. The rest work but say `noindex`. Add more in small batches, by adding cities to `EN` and `GU` in `server/pages.mjs`, once the first ones get visits.
+- From November the pages move on to the next year by themselves.
+- Change `REV` in `server/pages.mjs` when you change page text. It is the date shown on pages that do not change daily.
 
 ## Tests
 

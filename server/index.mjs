@@ -1,16 +1,20 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import { createHash } from 'node:crypto';
+import { brotliCompressSync, gzipSync, constants as Z } from 'node:zlib';
 import pg from 'pg';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { answer, makeClient, MODEL, Anthropic } from './ai.mjs';
+import { page, moved, home, sitemap, robots, llms, missing } from './pages.mjs';
 
 pg.types.setTypeParser(1082, x => x); // keep dates as text, so no time zone can move them
-const TYPES = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', webmanifest: 'application/manifest+json', png: 'image/png' };
-const FILES = new Set(['index.html', 'app.css', 'app.js', 'work.js', 'engine.js', 'data.js', 'festivals.js', 'sources.js', 'tools.js', 'legal.js', 'kundli.js', 'cloud.js', 'sw.js', 'astronomy.browser.min.js', 'app.webmanifest', 'icons/192.png', 'icons/512.png']);
+const TYPES = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', webmanifest: 'application/manifest+json', png: 'image/png', jpg: 'image/jpeg', xml: 'application/xml; charset=utf-8', txt: 'text/plain; charset=utf-8' };
+const FILES = new Set(['index.html', 'app.css', 'app.js', 'work.js', 'engine.js', 'data.js', 'festivals.js', 'sources.js', 'tools.js', 'legal.js', 'kundli.js', 'cloud.js', 'sw.js', 'astronomy.browser.min.js', 'app.webmanifest', 'icons/192.png', 'icons/512.png', 'icons/share.jpg', 'pages.css', 'pages.js']);
+const BASE = 'https://site.invalid'; // stands in for the real address while a page sits in the cache
 class Oops extends Error { constructor(status, code) { super(code); this.status = status; } }
 
-export function app({ pool, ai = null, keys, auth = {}, dailyLimit = 500 }) {
+export function app({ pool, ai = null, keys, auth = {}, dailyLimit = 500, site = '', verify = {} }) {
   const authHost = auth.url ? new URL(auth.url).origin : '';
   const HEAD = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'x-frame-options': 'DENY', 'strict-transport-security': 'max-age=31536000',
     'content-security-policy': `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' ${authHost} https://fonts.googleapis.com https://fonts.gstatic.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'` };
@@ -48,6 +52,26 @@ export function app({ pool, ai = null, keys, auth = {}, dailyLimit = 500 }) {
     res.end();
   }
 
+  const send = (req, res, status, type, data, cache) => {
+    const buf = Buffer.isBuffer(data) ? data : Buffer.from(data), tag = `W/"${createHash('sha1').update(buf).digest('base64url')}"`, h = { ...HEAD, 'content-type': TYPES[type], 'cache-control': cache, etag: tag, vary: 'accept-encoding' };
+    if (status === 200 && req.headers['if-none-match'] === tag) { res.writeHead(304, h); return res.end(); }
+    let out = buf; const enc = req.headers['accept-encoding'] || '';
+    if (type !== 'png' && type !== 'jpg' && buf.length > 1000) { if (/\bbr\b/.test(enc)) { out = brotliCompressSync(buf, { params: { [Z.BROTLI_PARAM_QUALITY]: 5 } }); h['content-encoding'] = 'br'; } else if (/\bgzip\b/.test(enc)) { out = gzipSync(buf); h['content-encoding'] = 'gzip'; } }
+    res.writeHead(status, { ...h, 'content-length': out.length }); res.end(req.method === 'HEAD' ? undefined : out);
+  };
+  // The public address, for canonical links and the sitemap. SITE_URL wins, else the address in the request.
+  const baseOf = req => { if (site) return site; const h = req.headers.host || ''; if (!/^[a-z0-9.-]+(:\d{1,5})?$/i.test(h)) throw new Oops(400, 'bad_host'); return `${/^(localhost|127\.)/.test(h) ? 'http' : 'https'}://${h.toLowerCase()}`; };
+  const made = new Map(), keep = async (key, make) => { const now = Date.now(); let x = made.get(key); if (!x || now - x.at > 3e5) { const v = await make(now); if (v == null) return null; made.delete(key); made.set(key, x = { at: now, v }); if (made.size > 450) made.delete(made.keys().next().value); } return x.v; };
+  async function read(req, res, path) {
+    const base = baseOf(req), put = (status, type, text, cache = 'public, max-age=300') => send(req, res, status, type, text.replaceAll(BASE, base), cache);
+    if (path === '/' || path === '/index.html') return put(200, 'html', await keep('/', async now => home(await readFile(new URL('../index.html', import.meta.url), 'utf8'), BASE, now, verify)), 'no-cache');
+    if (path === '/robots.txt') return put(200, 'txt', robots(BASE)); if (path === '/sitemap.xml') return put(200, 'xml', await keep(path, now => sitemap(BASE, now))); if (path === '/llms.txt') return put(200, 'txt', await keep(path, now => llms(BASE, now)));
+    const f = path.slice(1); if (FILES.has(f)) return send(req, res, 200, f.split('.').pop(), await readFile(new URL('../' + f, import.meta.url)), 'no-cache');
+    const to = moved(path); if (to) { res.writeHead(to[0], { ...HEAD, location: to[1], 'cache-control': 'public, max-age=300' }); return res.end(); }
+    const html = await keep(path, now => page(path, BASE, now)); if (html) return put(200, 'html', html);
+    if (/\.\w+$/.test(path)) throw new Oops(404, 'not_found'); return put(404, 'html', missing(BASE), 'no-store');
+  }
+
   async function api(req, res, path) {
     if (path === '/api/config' && req.method === 'GET') return json(res, 200, { auth: auth.url && auth.anon ? { url: auth.url, key: auth.anon } : null, ai: !!ai });
     let m; if ((m = /^\/api\/day\/([^/]{1,60})\/(\d{4}-\d\d-\d\d)$/.exec(path)) && req.method === 'GET') {
@@ -75,8 +99,8 @@ export function app({ pool, ai = null, keys, auth = {}, dailyLimit = 500 }) {
       const path = new URL(req.url, 'http://x').pathname;
       if (path === '/healthz') { await pool.query('select 1'); return json(res, 200, { ok: true }); }
       if (path.startsWith('/api/')) return await api(req, res, path);
-      const f = path === '/' ? 'index.html' : path.slice(1); if (!FILES.has(f) || !['GET', 'HEAD'].includes(req.method)) throw new Oops(404, 'not_found');
-      const data = await readFile(new URL('../' + f, import.meta.url)); res.writeHead(200, { ...HEAD, 'content-type': TYPES[f.split('.').pop()], 'cache-control': 'no-cache' }); res.end(req.method === 'HEAD' ? undefined : data);
+      if (!['GET', 'HEAD'].includes(req.method)) throw new Oops(404, 'not_found');
+      return await read(req, res, path);
     } catch (e) { if (!e.status) console.error(req.method, e.message); if (res.headersSent) return res.end(); json(res, e.status || 500, { error: e.status ? e.message : 'server' }); }
   });
 }
@@ -84,6 +108,6 @@ export function app({ pool, ai = null, keys, auth = {}, dailyLimit = 500 }) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const E = process.env; if (!E.DATABASE_URL) throw Error('Set DATABASE_URL first. See .env.example.');
   const url = (E.SUPABASE_URL || '').replace(/\/$/, ''), pool = new pg.Pool({ connectionString: E.DATABASE_URL, max: 10 }); pool.on('error', e => console.error('db', e.message));
-  const s = app({ pool, ai: makeClient(), keys: url ? createRemoteJWKSet(new URL(`${url}/auth/v1/.well-known/jwks.json`)) : null, auth: { url, anon: E.SUPABASE_ANON_KEY }, dailyLimit: +E.AI_DAILY_LIMIT || 500 });
+  const s = app({ pool, ai: makeClient(), keys: url ? createRemoteJWKSet(new URL(`${url}/auth/v1/.well-known/jwks.json`)) : null, auth: { url, anon: E.SUPABASE_ANON_KEY }, dailyLimit: +E.AI_DAILY_LIMIT || 500, site: E.SITE_URL ? new URL(E.SITE_URL).origin : '', verify: { google: E.GOOGLE_SITE_VERIFICATION, bing: E.BING_SITE_VERIFICATION } });
   s.listen(+E.PORT || 8080, () => console.log(`Listening on ${+E.PORT || 8080}`)); process.on('SIGTERM', () => s.close(() => pool.end()));
 }
