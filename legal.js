@@ -32,7 +32,7 @@
   ];
   L.terms = srv => [
     [['Using the app', 'ઍપનો ઉપયોગ'], [
-      ['By using Tithi and Tarikh you agree to these terms. If you do not agree, please do not use it.', 'તિથિ અને તારીખ વાપરો એટલે તમે આ શરતો સ્વીકારો છો. સંમત ન હો તો ઍપ ન વાપરશો.'],
+      ['By using Tithi ane Tarikh you agree to these terms. If you do not agree, please do not use it.', 'તિથિ અને તારીખ વાપરો એટલે તમે આ શરતો સ્વીકારો છો. સંમત ન હો તો ઍપ ન વાપરશો.'],
       ...(srv ? [] : [['The app is free today. The AI helper needs your own Claude account, and Anthropic’s terms apply to it.', 'ઍપ અત્યારે મફત છે. AI સહાયક માટે તમારું પોતાનું Claude એકાઉન્ટ જોઈએ અને તેના પર Anthropicની શરતો લાગુ પડે છે.']])]],
     [['Dates can differ', 'તારીખમાં ફેર હોઈ શકે'], [
       ['We work out every date with care, but we cannot promise that all of them are free of mistakes. Panchangs, sampradays and family customs can differ by a day. Times depend on the city you pick.', 'દરેક તારીખ કાળજીથી ગણીએ છીએ, પણ એકેય ભૂલ નહીં હોય એવી ખાતરી આપી શકતા નથી. પંચાંગ, સંપ્રદાય અને કુટુંબના રિવાજ પ્રમાણે એક દિવસનો ફેર હોઈ શકે. સમય તમે પસંદ કરેલા શહેર પ્રમાણે છે.'],

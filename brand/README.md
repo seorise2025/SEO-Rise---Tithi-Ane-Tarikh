@@ -1,4 +1,4 @@
-# Tithi and Tarikh logo
+# Tithi ane Tarikh logo
 
 - **Crescent:** the Moon, which sets the tithi. It is also the bowl of a diya.
 - **Flame:** a round Sun drawn up to a point. The Sun sets the tarikh.

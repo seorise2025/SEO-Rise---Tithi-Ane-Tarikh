@@ -1,4 +1,4 @@
-# Tithi and Tarikh
+# Tithi ane Tarikh
 
 A Gujarati panchang with its own calculation, a Postgres database, sign in and an AI helper.
 
